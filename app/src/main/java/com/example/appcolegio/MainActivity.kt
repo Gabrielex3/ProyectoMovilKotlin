@@ -383,8 +383,9 @@ fun AppNavigation(viewModel: MainViewModel) {
             UtpRequestsScreen(
                 utpStatus = utpStatusState.status,
                 onSelectRequest = { reqId ->
-                    // Request selected
+                    viewModel.selectUtpRequest(reqId)
                 },
+                statusForRequest = { reqId -> viewModel.getUtpStatusForRequest(reqId) },
                 onNavigate = { screen: AppScreen ->
                     if (screen == AppScreen.PROFILE_SELECTION) {
                         navController.navigate(AppScreen.LOGIN.name)
@@ -429,6 +430,7 @@ fun LoginScreen(navController: NavController, viewModel: MainViewModel) {
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
+    var isLoggingIn by remember { mutableStateOf(false) }
     val currentThemeMode by viewModel.themeMode.collectAsState()
     val context = LocalContext.current
 
@@ -568,40 +570,35 @@ fun LoginScreen(navController: NavController, viewModel: MainViewModel) {
                 Spacer(modifier = Modifier.height(24.dp))
 
                 Button(
+                    enabled = !isLoggingIn,
                     onClick = {
+                        if (isLoggingIn) return@Button
                         if (username.isBlank() || password.isBlank()) {
                             Toast.makeText(context, "Por favor ingresa tu usuario y contraseña", Toast.LENGTH_SHORT).show()
                             return@Button
                         }
 
-                        val roleFromDb = viewModel.login(username.trim(), password.trim())
-
-                        if (roleFromDb == null) {
-                            Toast.makeText(context, "Usuario o contraseña incorrectos", Toast.LENGTH_SHORT).show()
-                        } else {
-                            val roleDbUpper = roleFromDb.uppercase()
-                            val targetUpper = targetRole.uppercase()
-
-                            val isRoleMatching = when {
-                                targetUpper == "ESTUDIANTE" && (roleDbUpper.contains("ESTUDIANTE") || roleDbUpper.contains("ALUMNO")) -> true
-                                targetUpper == "DOCENTE" && (roleDbUpper.contains("DOCENTE") || roleDbUpper.contains("PROFE")) -> true
-                                targetUpper == "UTP" && roleDbUpper.contains("UTP") -> true
-                                else -> false
-                            }
-
-                            if (isRoleMatching) {
-                                Toast.makeText(context, "Ingresando como $roleFromDb", Toast.LENGTH_SHORT).show()
-                                when (targetUpper) {
-                                    "ESTUDIANTE" -> navController.navigate(AppScreen.STUDENT_HOME.name)
-                                    "DOCENTE" -> navController.navigate(AppScreen.TEACHER_HOME.name)
-                                    "UTP" -> navController.navigate(AppScreen.UTP_HOME.name)
-                                }
+                        isLoggingIn = true
+                        viewModel.loginFromApi(username.trim(), password.trim()) { roleFromDb, apiError ->
+                            isLoggingIn = false
+                            if (roleFromDb == null) {
+                                Toast.makeText(context, "API: " + (apiError ?: "error desconocido"), Toast.LENGTH_LONG).show()
                             } else {
-                                Toast.makeText(
-                                    context,
-                                    "⚠️ El perfil seleccionado ($targetRole) no coincide con el rol de la cuenta ($roleFromDb)",
-                                    Toast.LENGTH_LONG
-                                ).show()
+                                val roleDbUpper = roleFromDb.uppercase()
+                                val targetUpper = targetRole.uppercase()
+                                val isRoleMatching = when {
+                                    targetUpper == "ESTUDIANTE" -> roleDbUpper == "ESTUDIANTE"
+                                    targetUpper == "DOCENTE" -> roleDbUpper == "DOCENTE"
+                                    targetUpper == "UTP" -> roleDbUpper == "UTP"
+                                    else -> false
+                                }
+                                if (isRoleMatching) {
+                                    when (targetUpper) {
+                                        "ESTUDIANTE" -> navController.navigate(AppScreen.STUDENT_HOME.name)
+                                        "DOCENTE" -> navController.navigate(AppScreen.TEACHER_HOME.name)
+                                        "UTP" -> navController.navigate(AppScreen.UTP_HOME.name)
+                                    }
+                                } else Toast.makeText(context, "El perfil no coincide con la cuenta", Toast.LENGTH_LONG).show()
                             }
                         }
                     },

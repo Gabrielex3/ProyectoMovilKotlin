@@ -28,7 +28,8 @@ import com.example.appcolegio.ui.screens.teacher.TeacherWarn
 fun UtpRequestsScreen(
     utpStatus: String,
     onSelectRequest: (String) -> Unit,
-    onNavigate: (AppScreen) -> Unit
+    onNavigate: (AppScreen) -> Unit,
+    statusForRequest: (String) -> String = { utpStatus }
 ) {
     val allUnits = mutableListOf<Triple<String, String, String>>() // id, title, subjectName
     MockData.unitsBySubject.forEach { (subjId, units) ->
@@ -76,7 +77,7 @@ fun UtpRequestsScreen(
                     subjectName = subjName,
                     unitTitle = unitTitle,
                     teacherName = "Camila Rojas (6.° A)",
-                    status = utpStatus,
+                    status = statusForRequest(unitId),
                     onClick = {
                         onSelectRequest(unitId)
                         onNavigate(AppScreen.UTP_REVIEW)

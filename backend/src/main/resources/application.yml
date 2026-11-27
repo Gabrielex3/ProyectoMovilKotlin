@@ -1,0 +1,11 @@
+spring:
+  datasource:
+    url: jdbc:mysql://mysql:3306/appcolegio?createDatabaseIfNotExist=true&serverTimezone=UTC
+    username: ${DB_USER:appcolegio}
+    password: ${DB_PASSWORD:appcolegio-dev}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+server:
+  port: 8080

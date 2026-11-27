@@ -6,6 +6,10 @@ import com.example.appcolegio.data.local.LocalDatabaseHelper
 import com.example.appcolegio.data.local.MockData
 import com.example.appcolegio.data.model.*
 import com.example.appcolegio.data.repository.AppRepository
+import com.example.appcolegio.data.remote.LoginRequest
+import com.example.appcolegio.data.remote.SchoolApiProvider
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.launch
 import com.example.appcolegio.ui.theme.ThemeMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -30,6 +34,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _utpStatusState = MutableStateFlow(repository.getUtpStatus())
     val utpStatusState: StateFlow<UtpApprovalState> = _utpStatusState.asStateFlow()
+    private val _selectedUtpRequestId = MutableStateFlow<String?>(null)
+    private val utpStatuses = mutableMapOf<String, String>()
+
+    fun selectUtpRequest(id: String) {
+        _selectedUtpRequestId.value = id
+        if (!utpStatuses.containsKey(id)) utpStatuses[id] = "PENDIENTE"
+        _utpStatusState.value = _utpStatusState.value.copy(status = utpStatuses[id] ?: "PENDIENTE")
+    }
+
+    fun getUtpStatusForRequest(id: String): String = utpStatuses[id] ?: "PENDIENTE"
 
     private val _assignmentConfigState = MutableStateFlow(repository.getAssignmentConfig())
     val assignmentConfigState: StateFlow<AssignmentConfig> = _assignmentConfigState.asStateFlow()
@@ -56,10 +70,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun login(username: String, pass: String): String? {
         val role = repository.login(username, pass)
-        if (role != null) {
-            _currentUsername.value = username
-        }
+        if (role != null) _currentUsername.value = username
         return role
+    }
+
+    fun loginFromApi(username: String, pass: String, onResult: (String?, String?) -> Unit) {
+        viewModelScope.launch {
+            try {
+                val response = SchoolApiProvider.api.login(LoginRequest(username, pass))
+                _currentUsername.value = response.username
+                onResult(response.role, null)
+            } catch (error: Exception) {
+                val detail = error.message?.takeIf { it.isNotBlank() } ?: error.javaClass.simpleName
+                onResult(null, detail)
+            }
+        }
     }
 
     fun getCurrentStudentProfile(): UserProfile {
@@ -207,8 +232,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun updateUtpStatus(newStatus: String) {
-        repository.updateUtpStatus(newStatus)
-        _utpStatusState.value = repository.getUtpStatus()
+        val requestId = _selectedUtpRequestId.value
+        if (requestId != null) {
+            utpStatuses[requestId] = newStatus
+            _utpStatusState.value = _utpStatusState.value.copy(status = newStatus)
+        }
     }
 
     fun getSubjects(): List<SubjectItem> {

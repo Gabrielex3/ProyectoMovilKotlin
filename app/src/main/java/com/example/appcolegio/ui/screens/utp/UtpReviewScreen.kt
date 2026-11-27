@@ -190,7 +190,7 @@ fun UtpReviewScreen(
                     Spacer(Modifier.height(14.dp))
 
                     OutlinedButton(
-                        onClick = { onNavigate(AppScreen.DIDACTIC_CONTENT) },
+                        onClick = { /* La vista previa UTP se implementará con datos de la solicitud */ },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(44.dp),
