@@ -39,12 +39,30 @@ private val optionAccents = listOf(KidBlue, KidOrange, KidGreen, KidPurple)
 @Composable
 fun QuizScreen(
     questions: List<QuizQuestion>,
-    onFinishQuiz: (score: Int, total: Int, answeredList: List<QuizQuestion>) -> Unit,
+    onFinishQuiz: (answeredList: List<QuizQuestion>) -> Unit,
     onNavigate: (AppScreen) -> Unit
 ) {
+    if (questions.isEmpty()) {
+        Scaffold(containerColor = MaterialTheme.colorScheme.background) { innerPadding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .padding(24.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text("Este quiz todavía no tiene preguntas disponibles.", color = MaterialTheme.colorScheme.onBackground)
+                Spacer(Modifier.height(16.dp))
+                Button(onClick = { onNavigate(AppScreen.STUDENT_HOME) }) { Text("Volver") }
+            }
+        }
+        return
+    }
+
     var currentIndex by remember { mutableIntStateOf(0) }
     val mutableQuestions = remember(questions) { questions.toMutableList() }
-    val currentQuestion = mutableQuestions.getOrNull(currentIndex) ?: mutableQuestions.first()
+    val currentQuestion = mutableQuestions.getOrNull(currentIndex) ?: return
 
     var selectedOptionForCurrent by remember(currentIndex) {
         mutableIntStateOf(currentQuestion.userSelectedIndex ?: 0)
@@ -181,13 +199,7 @@ fun QuizScreen(
                     if (currentIndex + 1 < mutableQuestions.size) {
                         currentIndex++
                     } else {
-                        var calculatedScore = 0
-                        mutableQuestions.forEach { item ->
-                            if ((item.userSelectedIndex ?: 0) == item.correctIndex) {
-                                calculatedScore++
-                            }
-                        }
-                        onFinishQuiz(calculatedScore, mutableQuestions.size, mutableQuestions)
+                        onFinishQuiz(mutableQuestions.toList())
                     }
                 },
                 modifier = Modifier

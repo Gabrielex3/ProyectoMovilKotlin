@@ -66,6 +66,14 @@ fun QuizResultScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            MaterialTheme.colorScheme.background,
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+                        )
+                    )
+                )
                 .padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -74,18 +82,25 @@ fun QuizResultScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(28.dp))
-                    .background(Brush.verticalGradient(listOf(KidYellow, KidOrange)))
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                MaterialTheme.colorScheme.primaryContainer,
+                                MaterialTheme.colorScheme.secondaryContainer
+                            )
+                        )
+                    )
                     .padding(24.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(emoji, fontSize = 64.sp)
-                    Text("$score/$total", fontSize = 40.sp, fontWeight = FontWeight.ExtraBold, color = KidInk)
-                    Text("respuestas correctas", fontSize = 13.sp, color = KidInk)
+                    Text("$score/$total", fontSize = 40.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Text("respuestas correctas", fontSize = 13.sp, color = MaterialTheme.colorScheme.onPrimaryContainer)
                     Spacer(Modifier.height(8.dp))
                     Text("⭐".repeat(stars) + "☆".repeat(3 - stars), fontSize = 28.sp)
                     Spacer(Modifier.height(8.dp))
-                    KidsChip("🎯 $percentage% de logro", Color.White, KidInk)
+                    KidsChip("🎯 $percentage% de logro", MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.onSurface)
                 }
             }
 
@@ -143,27 +158,36 @@ fun QuizResultScreen(
 
             Spacer(Modifier.height(24.dp))
 
-            Column(modifier = Modifier.fillMaxWidth()) {
-                KidsSectionTitle("📋 Tus respuestas")
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    KidsChip("🟢 $score correctas", KidGreen, Color.White)
-                    KidsChip("🔴 $incorrectCount incorrectas", KidRed, Color.White)
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)),
+                border = BorderStroke(1.dp, KidBlue.copy(alpha = 0.16f)),
+                elevation = CardDefaults.cardElevation(2.dp)
+            ) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    KidsSectionTitle("📋 Resumen de tu intento")
+                    Spacer(Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        SummaryMetric("✅", score.toString(), "Correctas", KidGreen, Modifier.weight(1f))
+                        SummaryMetric("❌", incorrectCount.toString(), "Incorrectas", KidRed, Modifier.weight(1f))
+                        SummaryMetric("🎯", "$percentage%", "Logro", KidBlue, Modifier.weight(1f))
+                    }
                 }
             }
 
             Spacer(Modifier.height(12.dp))
 
             questions.forEachIndexed { index, q ->
-                val userSelection = q.userSelectedIndex ?: 0
-                val isCorrect = userSelection == q.correctIndex
-                val correctOptionText = q.options.getOrNull(q.correctIndex) ?: "Respuesta correcta"
-
-                ResultAnswerItem(
+                AnswerReviewCard(
                     number = index + 1,
-                    title = q.title,
-                    subtitle = correctOptionText,
-                    isCorrect = isCorrect
+                    question = q.contextText,
+                    selectedAnswer = q.userSelectedIndex?.let { q.options.getOrNull(it) },
+                    correctAnswer = q.options.getOrNull(q.correctIndex),
+                    isCorrect = q.userSelectedIndex != null && q.userSelectedIndex == q.correctIndex
                 )
                 Spacer(Modifier.height(10.dp))
             }
@@ -200,6 +224,99 @@ fun QuizResultScreen(
             }
 
             Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+
+@Composable
+private fun SummaryMetric(
+    icon: String,
+    value: String,
+    label: String,
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(color.copy(alpha = 0.10f))
+            .padding(vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(icon, fontSize = 20.sp)
+        Text(value, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = color)
+        Text(label, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun AnswerReviewCard(
+    number: Int,
+    question: String,
+    selectedAnswer: String?,
+    correctAnswer: String?,
+    isCorrect: Boolean
+) {
+    val accent = if (isCorrect) KidGreen else KidRed
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = accent.copy(alpha = 0.08f)),
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.55f)),
+        elevation = CardDefaults.cardElevation(0.dp)
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(accent),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("$number", color = Color.White, fontWeight = FontWeight.ExtraBold)
+                }
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = "Pregunta $number",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = accent
+                )
+                Spacer(Modifier.weight(1f))
+                KidsChip(
+                    text = if (isCorrect) "✅ Correcta" else "❌ Incorrecta",
+                    bg = accent,
+                    fg = Color.White
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = question,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(Modifier.height(8.dp))
+            AnswerLine("Tu respuesta", selectedAnswer ?: "Sin respuesta", if (isCorrect) KidGreen else KidRed)
+            if (!isCorrect) {
+                Spacer(Modifier.height(6.dp))
+                AnswerLine("Respuesta correcta", correctAnswer ?: "No disponible", KidGreen)
+            }
+        }
+    }
+}
+
+@Composable
+private fun AnswerLine(label: String, value: String, color: Color) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f))
+    ) {
+        Column(modifier = Modifier.padding(10.dp)) {
+            Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = color)
+            Text(value, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
         }
     }
 }

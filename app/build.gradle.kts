@@ -20,6 +20,9 @@ android {
     }
 
     buildTypes {
+        debug {
+            applicationIdSuffix = providers.gradleProperty("schoolTestApplicationIdSuffix").orNull
+        }
         release {
             optimization {
                 enable = false

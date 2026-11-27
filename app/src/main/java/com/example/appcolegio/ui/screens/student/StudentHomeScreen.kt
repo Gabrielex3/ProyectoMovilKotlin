@@ -26,20 +26,33 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.appcolegio.data.model.SubjectItem
+import com.example.appcolegio.data.model.UnitItem
 import com.example.appcolegio.data.model.UserProfile
 import com.example.appcolegio.ui.AppScreen
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun StudentHomeScreen(
     user: UserProfile,
     subjects: List<SubjectItem>,
+    units: List<UnitItem> = emptyList(),
+    onSelectQuiz: (String) -> Unit = {},
+    onSelectUnit: (UnitItem) -> Unit = {},
     onSelectSubject: (String) -> Unit,
     onNavigate: (AppScreen) -> Unit
 ) {
-    val overall = if (subjects.isEmpty()) 70
-    else subjects.map { it.progressPercent }.average().toInt()
+    val overall = when {
+        units.isNotEmpty() -> units.map { it.progressPercent }.average().toInt()
+        subjects.isNotEmpty() -> subjects.map { it.progressPercent }.average().toInt()
+        else -> 0
+    }
     val level = overall / 10 + 1
     val firstName = user.name.split(" ").first()
+    val todayLabel = SimpleDateFormat("EEEE d 'de' MMMM", Locale("es", "CL"))
+        .format(Date())
+        .replaceFirstChar { it.uppercase() }
 
     val defaults = listOf(
         Triple("Ciencias Naturales", "Unidad 2: La energía", 44),
@@ -87,7 +100,7 @@ fun StudentHomeScreen(
                             color = Color.White
                         )
                         Text(
-                            "${user.courseInfo} • Martes 2 de octubre",
+                            "${user.courseInfo} • $todayLabel",
                             fontSize = 12.sp,
                             color = Color.White.copy(alpha = 0.9f)
                         )
@@ -189,41 +202,49 @@ fun StudentHomeScreen(
                 KidsSectionTitle("📅 Para hoy")
                 Spacer(Modifier.height(10.dp))
 
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(24.dp))
-                        .clickable {
-                            onSelectSubject("SUBJ_1")
-                            onNavigate(AppScreen.DIDACTIC_CONTENT)
-                        },
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = KidOrange.copy(alpha = 0.14f)),
-                    border = BorderStroke(2.dp, KidOrange),
-                    elevation = CardDefaults.cardElevation(0.dp)
-                ) {
-                    Row(
+                val todayUnit = units.firstOrNull { unit ->
+                    unit.contents.isNotEmpty() || unit.learningObjectives.isNotEmpty() || unit.interactiveContents.isNotEmpty()
+                } ?: units.firstOrNull()
+
+                if (todayUnit != null) {
+                    val unit = todayUnit
+                    Card(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                            .clip(RoundedCornerShape(24.dp))
+                            .clickable {
+                                onSelectSubject(unit.subjectId)
+                                onSelectUnit(unit)
+                                onNavigate(AppScreen.UNIT_DETAIL)
+                            },
+                        shape = RoundedCornerShape(24.dp),
+                        colors = CardDefaults.cardColors(containerColor = KidOrange.copy(alpha = 0.14f)),
+                        border = BorderStroke(2.dp, KidOrange),
+                        elevation = CardDefaults.cardElevation(0.dp)
                     ) {
-                        Text("🔬", fontSize = 36.sp)
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                "Actividad de Ciencias",
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                "⏱️ 10 min aprox.",
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("📚", fontSize = 36.sp)
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    "${unit.subjectName}: ${unit.unitTitle}",
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    unit.description.ifBlank { "Repasa los conceptos y contenidos de esta unidad." },
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            KidsChip("Estudiar", KidBlue, Color.White)
                         }
-                        KidsChip("¡Nueva!", KidOrange, Color.White)
                     }
                 }
 

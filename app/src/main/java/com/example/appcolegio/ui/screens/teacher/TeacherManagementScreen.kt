@@ -27,7 +27,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.appcolegio.data.local.MockData
+import com.example.appcolegio.data.remote.NewContent
 import com.example.appcolegio.data.model.ContentItem
 import com.example.appcolegio.data.model.InteractiveItem
 import com.example.appcolegio.data.model.LearningObjective
@@ -38,6 +38,8 @@ import com.example.appcolegio.ui.AppScreen
 @Composable
 fun TeacherManagementScreen(
     subjects: List<SubjectItem>,
+    units: List<UnitItem> = emptyList(),
+    onCreateContent: (String?, NewContent, (String?) -> Unit) -> Unit,
     onNavigate: (AppScreen) -> Unit
 ) {
     var selectedSubjectId by remember { mutableStateOf(subjects.firstOrNull()?.id ?: "SUBJ_1") }
@@ -59,7 +61,7 @@ fun TeacherManagementScreen(
     val pendingInteractive = remember { mutableStateListOf<InteractiveItem>() }
 
     val context = LocalContext.current
-    val unitsForSubj = MockData.unitsBySubject[selectedSubjectId] ?: mutableListOf()
+    val unitsForSubj = units.filter { it.subjectId == selectedSubjectId }
 
     fun resetForm() {
         editingUnitId = null
@@ -114,45 +116,15 @@ fun TeacherManagementScreen(
                                     return@Button
                                 }
 
-                                val list = MockData.unitsBySubject[selectedSubjectId]
-                                if (list != null) {
-                                    if (editingUnitId != null) {
-                                        // Editar unidad existente
-                                        val index = list.indexOfFirst { it.id == editingUnitId }
-                                        if (index != -1) {
-                                            val existing = list[index]
-                                            list[index] = existing.copy(
-                                                unitTitle = unitTitle.trim(),
-                                                description = if (unitDesc.isNotBlank()) unitDesc.trim() else existing.description,
-                                                learningObjectives = if (pendingOas.isNotEmpty()) pendingOas.toMutableList() else existing.learningObjectives,
-                                                contents = if (pendingContents.isNotEmpty()) pendingContents.toMutableList() else existing.contents,
-                                                interactiveContents = if (pendingInteractive.isNotEmpty()) pendingInteractive.toMutableList() else existing.interactiveContents,
-                                                isAuthorizedByUtp = false // Al editar requiere nueva aprobación UTP
-                                            )
-                                            MockData.utpApprovalState = MockData.utpApprovalState.copy(status = "PENDIENTE")
-                                            Toast.makeText(context, "Unidad actualizada y enviada a UTP para aprobación", Toast.LENGTH_LONG).show()
-                                        }
-                                    } else {
-                                        // Crear nueva unidad (requiere aprobación UTP)
-                                        val newUnit = UnitItem(
-                                            id = "U_NEW_${System.currentTimeMillis()}",
-                                            subjectId = selectedSubjectId,
-                                            subjectName = subjects.find { it.id == selectedSubjectId }?.name ?: "Asignatura",
-                                            unitNumber = list.size + 1,
-                                            unitTitle = unitTitle.trim(),
-                                            description = if (unitDesc.isNotBlank()) unitDesc.trim() else "Unidad creada por docente",
-                                            progressPercent = 0,
-                                            isAuthorizedByUtp = false, // Nuevas unidades pendientes de UTP
-                                            learningObjectives = pendingOas.toMutableList(),
-                                            contents = pendingContents.toMutableList(),
-                                            interactiveContents = pendingInteractive.toMutableList()
-                                        )
-                                        MockData.utpApprovalState = MockData.utpApprovalState.copy(status = "PENDIENTE")
-                                        list.add(newUnit)
-                                        Toast.makeText(context, "Nueva unidad creada y enviada a UTP para autorización", Toast.LENGTH_LONG).show()
-                                    }
-
-                                    resetForm()
+                                val number = unitsForSubj.find { it.id == editingUnitId }?.unitNumber
+                                    ?: ((unitsForSubj.maxOfOrNull { it.unitNumber } ?: 0) + 1)
+                                val content = NewContent(selectedSubjectId, number, unitTitle.trim(), unitDesc.trim(),
+                                    emptyList(), pendingContents.map { mapOf("title" to it.title, "bodyText" to it.bodyText) },
+                                    pendingInteractive.map { mapOf("title" to it.title, "description" to it.description, "type" to it.type) },
+                                    pendingOas.map { mapOf("code" to it.code, "description" to it.description) })
+                                onCreateContent(editingUnitId, content) { error ->
+                                    if (error == null) resetForm()
+                                    Toast.makeText(context, error ?: "Unidad enviada a UTP", Toast.LENGTH_LONG).show()
                                 }
                             },
                             modifier = Modifier

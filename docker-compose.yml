@@ -17,6 +17,7 @@ services:
   backend:
     build: ./backend
     container_name: appcolegio-backend
+    restart: on-failure
     depends_on:
       mysql:
         condition: service_healthy

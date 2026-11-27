@@ -115,6 +115,17 @@ fun TeacherHomeScreen(
                 }
             }
 
+            Spacer(Modifier.height(16.dp))
+
+            Button(
+                onClick = { onNavigate(AppScreen.CREATE_QUIZ) },
+                modifier = Modifier.fillMaxWidth().height(50.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = TeacherAccent)
+            ) {
+                Text("Crear quiz", fontWeight = FontWeight.SemiBold, color = Color.White)
+            }
+
             Spacer(Modifier.height(24.dp))
 
             TeacherSectionHeader("Resumen del curso", "Últimos 7 días")

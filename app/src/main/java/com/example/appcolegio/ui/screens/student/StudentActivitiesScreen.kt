@@ -27,8 +27,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.appcolegio.data.local.MockData
 import com.example.appcolegio.data.model.SubjectItem
+import com.example.appcolegio.data.model.UnitItem
 import com.example.appcolegio.ui.AppScreen
 
 data class StudentActivityItem(
@@ -38,12 +38,15 @@ data class StudentActivityItem(
     val title: String,
     val dueDate: String,
     val priority: String,
-    val isCompleted: Boolean = false
+    val isCompleted: Boolean = false,
+    val attemptsUsed: Int = 0,
+    val maxAttempts: Int = 0
 )
 
 @Composable
 fun StudentActivitiesScreen(
     subjects: List<SubjectItem>,
+    units: List<UnitItem>,
     bestScores: Map<String, Pair<Int, Int>>,
     canTake: (String) -> Boolean,
     onSelectSubject: (String) -> Unit,
@@ -51,52 +54,39 @@ fun StudentActivitiesScreen(
     onNavigate: (AppScreen) -> Unit
 ) {
     var selectedFilterSubjectId by remember { mutableStateOf("ALL") }
+    var selectedFilterStatus by remember { mutableStateOf("ALL") }
 
     val dynamicActivities = mutableListOf<StudentActivityItem>()
-    MockData.unitsBySubject.forEach { (subjId, units) ->
-        val subjName = subjects.find { it.id == subjId }?.name ?: "Asignatura"
-        units.forEach { unit ->
-            unit.quizzes.forEach { quiz ->
-                dynamicActivities.add(
-                    StudentActivityItem(
-                        id = quiz.id,
-                        subjectId = subjId,
-                        subjectName = subjName,
-                        title = quiz.title,
-                        dueDate = "Viernes 9 de octubre - 18:00",
-                        priority = "Alta",
-                        isCompleted = bestScores.containsKey(quiz.id)
-                    )
-                )
-            }
-        }
-    }
-
-    MockData.quizQuestions.groupBy { it.subjectId }.forEach { (subjId, questions) ->
-        val subjName = subjects.find { it.id == subjId }?.name ?: "Asignatura"
-        val firstQ = questions.firstOrNull()
-        if (firstQ != null) {
-            val qId = "Q_CUSTOM_${firstQ.id}"
+    units.forEach { unit ->
+        val subject = subjects.find { it.id == unit.subjectId }
+        unit.quizzes.forEach { quiz ->
             dynamicActivities.add(
                 StudentActivityItem(
-                    id = qId,
-                    subjectId = subjId,
-                    subjectName = subjName,
-                    title = firstQ.title,
-                    dueDate = "Próxima entrega",
+                    id = quiz.id,
+                    subjectId = unit.subjectId,
+                    subjectName = subject?.name ?: unit.subjectName,
+                    title = quiz.title,
+                    dueDate = unit.unitTitle,
                     priority = "Alta",
-                    isCompleted = bestScores.containsKey(qId)
+                    isCompleted = bestScores.containsKey(quiz.id),
+                    attemptsUsed = quiz.used,
+                    maxAttempts = quiz.maxAttempts
                 )
             )
         }
     }
 
-    val distinctActivities = dynamicActivities.distinctBy { it.title }
+    val distinctActivities = dynamicActivities.distinctBy { it.id }
 
     val filteredActivities = if (selectedFilterSubjectId == "ALL") {
         distinctActivities
     } else {
         distinctActivities.filter { it.subjectId == selectedFilterSubjectId }
+    }
+    val statusFilteredActivities = when (selectedFilterStatus) {
+        "AVAILABLE" -> filteredActivities.filter { canTake(it.id) }
+        "COMPLETED" -> filteredActivities.filter { !canTake(it.id) }
+        else -> filteredActivities
     }
 
     val sortedActivities = filteredActivities.sortedBy {
@@ -145,15 +135,32 @@ fun StudentActivitiesScreen(
                 }
             }
 
+            Spacer(Modifier.height(12.dp))
+            KidsSectionTitle("📌 Estado")
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FilterChip("Todos", selectedFilterStatus == "ALL") { selectedFilterStatus = "ALL" }
+                FilterChip("Disponibles", selectedFilterStatus == "AVAILABLE") { selectedFilterStatus = "AVAILABLE" }
+                FilterChip("Realizados", selectedFilterStatus == "COMPLETED") { selectedFilterStatus = "COMPLETED" }
+            }
+
             Spacer(Modifier.height(20.dp))
 
             KidsSectionTitle("🏁 Evaluaciones y Quizzes")
             Spacer(Modifier.height(10.dp))
 
-            if (sortedActivities.isEmpty()) {
+            val visibleActivities = sortedActivities.filter { activity ->
+                statusFilteredActivities.any { it.id == activity.id }
+            }
+            if (visibleActivities.isEmpty()) {
                 Text("No hay actividades para este filtro.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
-                sortedActivities.forEach { act ->
+                visibleActivities.forEach { act ->
                     val isAvailable = canTake(act.id)
                     val bestScore = bestScores[act.id]
 
@@ -211,8 +218,8 @@ fun ActivityCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(3.dp, style.color),
-        elevation = CardDefaults.cardElevation(4.dp)
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        elevation = CardDefaults.cardElevation(1.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
@@ -220,7 +227,12 @@ fun ActivityCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                KidsChip("${style.emoji} ${activity.subjectName}", style.color, Color.White)
+                Text(
+                    text = "${style.emoji} ${activity.subjectName}",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = style.color
+                )
                 KidsChip(
                     text = if (isAvailable) "¡Disponible!" else "Completado",
                     bg = if (isAvailable) KidGreen else KidRed,
@@ -237,9 +249,17 @@ fun ActivityCard(
                 color = MaterialTheme.colorScheme.onSurface
             )
 
+            Spacer(Modifier.height(8.dp))
+            val remainingAttempts = (activity.maxAttempts - activity.attemptsUsed).coerceAtLeast(0)
+            KidsChip(
+                text = "🔁 Intentos: ${activity.attemptsUsed}/${activity.maxAttempts} usados · ${remainingAttempts} disponibles",
+                bg = MaterialTheme.colorScheme.surfaceVariant,
+                fg = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
             if (bestScore != null) {
                 Spacer(Modifier.height(8.dp))
-                KidsChip("⭐ Mejor nota: ${bestScore.first}/${bestScore.second} correctas", KidYellow, KidInk)
+                KidsChip("⭐ Mejor nota: ${bestScore.first}/${bestScore.second} correctas", MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
             }
 
             Spacer(Modifier.height(8.dp))
@@ -268,5 +288,15 @@ fun ActivityCard(
                 )
             }
         }
+    }
+}
+@androidx.compose.ui.tooling.preview.Preview(name = "Estudiante · Actividades", showBackground = true)
+@Composable
+private fun StudentActivitiesPreview() {
+    val subject = SubjectItem("preview", "Matemática", "", 0, 0xFF1565C0)
+    val unit = UnitItem("unidad", subject.id, subject.name, 1, "Fracciones", "", 0,
+        quizzes = mutableListOf(com.example.appcolegio.data.model.QuizItem("quiz", "Comparar fracciones", emptyList(), 3, 1)))
+    MaterialTheme {
+        StudentActivitiesScreen(listOf(subject), listOf(unit), emptyMap(), { true }, {}, {}, {})
     }
 }

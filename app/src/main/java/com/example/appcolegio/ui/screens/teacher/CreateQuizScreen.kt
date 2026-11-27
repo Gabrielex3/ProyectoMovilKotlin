@@ -28,25 +28,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.appcolegio.data.model.QuizQuestion
 import com.example.appcolegio.data.model.SubjectItem
+import com.example.appcolegio.data.model.UnitItem
 import com.example.appcolegio.ui.AppScreen
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CreateQuizScreen(
     subjects: List<SubjectItem>,
-    onCreateQuiz: (
-        subjectId: String,
-        title: String,
-        questionText: String,
-        optA: String,
-        optB: String,
-        optC: String,
-        optD: String,
-        correctIdx: Int
-    ) -> Unit,
+    units: List<UnitItem> = emptyList(),
+    onCreateQuiz: (String, com.example.appcolegio.data.remote.NewQuiz, (String?) -> Unit) -> Unit,
     onNavigate: (AppScreen) -> Unit
 ) {
     var selectedSubjectId by remember { mutableStateOf(subjects.firstOrNull()?.id ?: "SUBJ_1") }
+    var selectedUnitId by remember(selectedSubjectId) { mutableStateOf(units.firstOrNull { it.subjectId == selectedSubjectId }?.id) }
+    var saving by remember { mutableStateOf(false) }
     var quizTitle by remember { mutableStateOf("") }
     var questionText by remember { mutableStateOf("") }
     var optA by remember { mutableStateOf("") }
@@ -54,6 +49,7 @@ fun CreateQuizScreen(
     var optC by remember { mutableStateOf("") }
     var optD by remember { mutableStateOf("") }
     var correctIndex by remember { mutableIntStateOf(0) }
+    var maxAttemptsText by remember { mutableStateOf("3") }
 
     val pendingQuestions = remember { mutableStateListOf<QuizQuestion>() }
     val context = LocalContext.current
@@ -76,27 +72,22 @@ fun CreateQuizScreen(
         bottomBar = {
             TeacherActionBar {
                 Button(
+                    enabled = !saving && selectedUnitId != null && quizTitle.isNotBlank() && (maxAttemptsText.toIntOrNull() ?: 0) >= 1,
                     onClick = {
                         if (pendingQuestions.isEmpty()) {
                             Toast.makeText(context, "Agrega al menos una pregunta antes de guardar", Toast.LENGTH_SHORT).show()
                             return@Button
                         }
 
-                        pendingQuestions.forEach { q ->
-                            onCreateQuiz(
-                                q.subjectId,
-                                q.title,
-                                q.contextText,
-                                q.options[0].removePrefix("A. "),
-                                q.options[1].removePrefix("B. "),
-                                q.options.getOrNull(2)?.removePrefix("C. ") ?: "N/A",
-                                q.options.getOrNull(3)?.removePrefix("D. ") ?: "N/A",
-                                q.correctIndex
-                            )
+                        val quiz = com.example.appcolegio.data.remote.NewQuiz(quizTitle.trim(), maxAttemptsText.toInt(), pendingQuestions.map { q ->
+                            com.example.appcolegio.data.remote.NewQuestion(q.title, q.contextText, q.options, q.correctIndex)
+                        })
+                        saving = true
+                        onCreateQuiz(requireNotNull(selectedUnitId), quiz) { error ->
+                            saving = false
+                            Toast.makeText(context, error ?: "Quiz enviado a UTP", Toast.LENGTH_LONG).show()
+                            if (error == null) onNavigate(AppScreen.CONTENT_ASSIGNMENT)
                         }
-
-                        Toast.makeText(context, "🚀 ¡Quiz completo publicado con ${pendingQuestions.size} preguntas!", Toast.LENGTH_LONG).show()
-                        onNavigate(AppScreen.CONTENT_ASSIGNMENT)
                     },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -155,9 +146,32 @@ fun CreateQuizScreen(
                 }
             }
 
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(16.dp))
 
-            // 2. Datos generales
+            TeacherStepTitle(2, "Unidad de la asignatura")
+            Spacer(Modifier.height(10.dp))
+            val subjectUnits = units.filter { it.subjectId == selectedSubjectId }
+            if (subjectUnits.isEmpty()) {
+                Text("No hay unidades cargadas para esta asignatura.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                subjectUnits.forEach { unit ->
+                    val selected = selectedUnitId == unit.id
+                    TeacherCard(modifier = Modifier.fillMaxWidth(), selected = selected, onClick = { selectedUnitId = unit.id }) {
+                        Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected = selected, onClick = { selectedUnitId = unit.id }, colors = RadioButtonDefaults.colors(selectedColor = TeacherAccent))
+                            Column {
+                                Text("Unidad ${unit.unitNumber}: ${unit.unitTitle}", fontWeight = FontWeight.SemiBold)
+                                Text(unit.description, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                }
+            }
+
+            Spacer(Modifier.height(16.dp))
+
+            // 3. Datos generales
             TeacherStepTitle(2, "Datos del quiz")
             Spacer(Modifier.height(10.dp))
 
@@ -172,10 +186,23 @@ fun CreateQuizScreen(
                 modifier = Modifier.fillMaxWidth()
             )
 
+            Spacer(Modifier.height(16.dp))
+
+            OutlinedTextField(
+                value = maxAttemptsText,
+                onValueChange = { value -> maxAttemptsText = value.filter(Char::isDigit).take(2) },
+                label = { Text("Máximo de intentos por estudiante") },
+                supportingText = { Text("Se guarda en la API y limita los envíos del estudiante") },
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                colors = teacherFieldColors(),
+                modifier = Modifier.fillMaxWidth()
+            )
+
             Spacer(Modifier.height(24.dp))
 
             // 3. Pregunta
-            TeacherStepTitle(3, "Pregunta #${pendingQuestions.size + 1}")
+            TeacherStepTitle(4, "Pregunta #${pendingQuestions.size + 1}")
             Spacer(Modifier.height(10.dp))
 
             OutlinedTextField(

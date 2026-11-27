@@ -1,6 +1,6 @@
 package com.example.appcolegio.catalog;
 import org.springframework.security.access.prepost.PreAuthorize; import org.springframework.web.bind.annotation.*; import java.util.List;
-@RestController @RequestMapping("/api")
+@RequestMapping("/api")
 public class CatalogController {
  private final SubjectRepository subjects; private final QuizRepository quizzes;
  public CatalogController(SubjectRepository subjects,QuizRepository quizzes){this.subjects=subjects;this.quizzes=quizzes;}

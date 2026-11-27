@@ -13,7 +13,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.appcolegio.data.local.MockData
+import com.example.appcolegio.data.model.SubjectItem
+import com.example.appcolegio.data.model.UnitItem
 import com.example.appcolegio.ui.AppScreen
 import com.example.appcolegio.ui.screens.teacher.TeacherCard
 import com.example.appcolegio.ui.screens.teacher.TeacherDanger
@@ -27,24 +28,22 @@ import com.example.appcolegio.ui.screens.teacher.TeacherWarn
 @Composable
 fun UtpRequestsScreen(
     utpStatus: String,
+    units: List<UnitItem> = emptyList(),
+    subjects: List<SubjectItem> = emptyList(),
     onSelectRequest: (String) -> Unit,
     onNavigate: (AppScreen) -> Unit,
     statusForRequest: (String) -> String = { utpStatus }
 ) {
-    val allUnits = mutableListOf<Triple<String, String, String>>() // id, title, subjectName
-    MockData.unitsBySubject.forEach { (subjId, units) ->
-        val subjName = MockData.subjects.find { it.id == subjId }?.name ?: "Asignatura"
-        units.forEach { u ->
-            allUnits.add(Triple(u.id, "Unidad ${u.unitNumber}: ${u.unitTitle}", subjName))
-        }
-    }
+    val latestUnits = units.sortedWith(
+        compareByDescending<UnitItem> { it.createdAt.orEmpty() }.thenByDescending { it.id }
+    )
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TeacherTopBar(
-                title = "Solicitudes UTP",
-                subtitle = "Jefatura Técnico-Pedagógica • Segundo Ciclo",
+                title = "Autorizar contenido",
+                subtitle = "Revisa y valida unidades enviadas por docentes",
                 trailing = { UtpSwitchProfileButton { onNavigate(AppScreen.PROFILE_SELECTION) } }
             )
         },
@@ -58,28 +57,23 @@ fun UtpRequestsScreen(
                 .padding(16.dp)
         ) {
             TeacherSectionHeader(
-                title = "Unidades enviadas por docentes",
-                caption = "${allUnits.size} ${if (allUnits.size == 1) "solicitud" else "solicitudes"} para aprobación"
+                title = "Solicitudes recientes",
+                caption = latestUnits.size.toString() + " " + if (latestUnits.size == 1) "solicitud" else "solicitudes"
             )
-
             Spacer(Modifier.height(12.dp))
 
-            if (allUnits.isEmpty()) {
-                Text(
-                    "No hay solicitudes por revisar.",
-                    fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            if (latestUnits.isEmpty()) {
+                Text("No hay solicitudes por revisar.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
 
-            allUnits.forEach { (unitId, unitTitle, subjName) ->
+            latestUnits.forEach { unit ->
+                val subjectName = subjects.find { it.id == unit.subjectId }?.name ?: unit.subjectName
                 RequestCard(
-                    subjectName = subjName,
-                    unitTitle = unitTitle,
-                    teacherName = "Camila Rojas (6.° A)",
-                    status = statusForRequest(unitId),
+                    subjectName = subjectName,
+                    unitTitle = "Unidad " + unit.unitNumber + ": " + unit.unitTitle,
+                    status = statusForRequest(unit.id),
                     onClick = {
-                        onSelectRequest(unitId)
+                        onSelectRequest(unit.id)
                         onNavigate(AppScreen.UTP_REVIEW)
                     }
                 )
@@ -90,13 +84,7 @@ fun UtpRequestsScreen(
 }
 
 @Composable
-fun RequestCard(
-    subjectName: String,
-    unitTitle: String,
-    teacherName: String,
-    status: String,
-    onClick: () -> Unit
-) {
+fun RequestCard(subjectName: String, unitTitle: String, status: String, onClick: () -> Unit) {
     val isAutorizado = status == "AUTORIZADO"
     val isCambios = status == "CAMBIOS_SOLICITADOS"
     val statusColor = when {
@@ -106,6 +94,7 @@ fun RequestCard(
     }
     val statusText = when {
         isAutorizado -> "Autorizado"
+        status == "RECHAZADO" -> "Rechazado"
         isCambios -> "Cambios solicitados"
         else -> "Pendiente"
     }
@@ -120,52 +109,14 @@ fun RequestCard(
                 TeacherStatusPill(subjectName, TeacherInfo)
                 TeacherStatusPill(statusText, statusColor)
             }
-
             Spacer(Modifier.height(10.dp))
-
-            Text(
-                text = unitTitle,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-
-            Spacer(Modifier.height(2.dp))
-
-            Text(
-                text = "Docente: $teacherName • Envío reciente",
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
+            Text(unitTitle, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
             Spacer(Modifier.height(12.dp))
-
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(MaterialTheme.colorScheme.outlineVariant)
-            )
-
+            Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
             Spacer(Modifier.height(10.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Revisar solicitud",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = UtpAccent
-                )
-                Icon(
-                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = UtpAccent,
-                    modifier = Modifier.size(18.dp)
-                )
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                Text("Revisar solicitud", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = UtpAccent)
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = UtpAccent, modifier = Modifier.size(18.dp))
             }
         }
     }

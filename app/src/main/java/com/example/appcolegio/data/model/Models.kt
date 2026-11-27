@@ -34,7 +34,10 @@ data class InteractiveItem(
 data class QuizItem(
     val id: String,
     val title: String,
-    val questions: List<QuizQuestion>
+    val questions: List<QuizQuestion>,
+    val maxAttempts: Int = 0,
+    val used: Int = 0,
+    val best: Pair<Int, Int>? = null
 )
 
 data class UnitItem(
@@ -49,7 +52,10 @@ data class UnitItem(
     val learningObjectives: MutableList<LearningObjective> = mutableListOf(),
     val contents: MutableList<ContentItem> = mutableListOf(),
     val interactiveContents: MutableList<InteractiveItem> = mutableListOf(),
-    val quizzes: MutableList<QuizItem> = mutableListOf()
+    val quizzes: MutableList<QuizItem> = mutableListOf(),
+    val createdAt: String? = null,
+    val approvalStatus: String = "PENDIENTE",
+    val observations: String? = null
 )
 
 data class LearningObjective(

@@ -40,9 +40,14 @@ fun UnitDetailScreen(
     bestScores: Map<String, Pair<Int, Int>>,
     canTake: (String) -> Boolean,
     onSelectQuiz: (String) -> Unit,
+    onSelectInteractive: (UnitItem, InteractiveItem) -> Unit = { _, _ -> },
+    onStudyContent: (UnitItem, String) -> Unit = { _, _ -> },
+    onSelectUnit: (UnitItem) -> Unit = {},
+    initialUnitId: String? = null,
     onNavigate: (AppScreen) -> Unit
 ) {
-    var selectedUnitIndex by remember { mutableStateOf(0) }
+    val initialIndex = units.indexOfFirst { it.id == initialUnitId }.takeIf { it >= 0 } ?: 0
+    var selectedUnitIndex by remember(units, initialUnitId) { mutableStateOf(initialIndex) }
     val currentUnit = units.getOrNull(selectedUnitIndex) ?: units.firstOrNull()
     val style = kidSubjectStyle(currentUnit?.subjectName ?: "")
 
@@ -78,7 +83,10 @@ fun UnitDetailScreen(
                         modifier = Modifier
                             .weight(1f)
                             .clip(RoundedCornerShape(18.dp))
-                            .clickable { selectedUnitIndex = index },
+                            .clickable {
+                                selectedUnitIndex = index
+                                units.getOrNull(index)?.let(onSelectUnit)
+                            },
                         shape = RoundedCornerShape(18.dp),
                         color = if (isSelected) style.color else MaterialTheme.colorScheme.surface,
                         border = BorderStroke(2.dp, style.color)
@@ -164,7 +172,7 @@ fun UnitDetailScreen(
                     Text("No hay contenidos añadidos aún.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
                     currentUnit.contents.forEach { content ->
-                        ExpandableContentCard(content = content)
+                        ExpandableContentCard(content = content) { onStudyContent(currentUnit, content.id) }
                         Spacer(Modifier.height(10.dp))
                     }
                 }
@@ -177,6 +185,7 @@ fun UnitDetailScreen(
                 } else {
                     currentUnit.interactiveContents.forEach { interactive ->
                         InteractiveCard(item = interactive) {
+                            onSelectInteractive(currentUnit, interactive)
                             onNavigate(AppScreen.DIDACTIC_CONTENT)
                         }
                         Spacer(Modifier.height(10.dp))
@@ -242,14 +251,17 @@ fun OaCard(oaCode: String, text: String) {
 }
 
 @Composable
-fun ExpandableContentCard(content: ContentItem) {
+fun ExpandableContentCard(content: ContentItem, onOpened: () -> Unit = {}) {
     var expanded by remember { mutableStateOf(false) }
 
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .clickable { expanded = !expanded },
+            .clickable {
+                if (!expanded) onOpened()
+                expanded = !expanded
+            },
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(2.dp, KidBlue.copy(alpha = 0.5f)),
@@ -327,6 +339,7 @@ fun QuizItemCard(
         elevation = CardDefaults.cardElevation(0.dp)
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
+            val remainingAttempts = (quiz.maxAttempts - quiz.used).coerceAtLeast(0)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -336,6 +349,13 @@ fun QuizItemCard(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(quiz.title, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurface)
                     Text("${quiz.questions.size} preguntas de evaluación", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(5.dp))
+                    Text(
+                        text = "Intentos: ${quiz.used}/${quiz.maxAttempts} usados · ${remainingAttempts} disponibles",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (remainingAttempts > 0) KidBlue else KidRed
+                    )
                 }
                 KidsChip(
                     text = if (isAvailable) "Disponible" else "Sin intentos",
