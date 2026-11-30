@@ -22,23 +22,29 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.appcolegio.data.model.QuizQuestion
-import com.example.appcolegio.ui.AppScreen
 
 @Composable
 fun QuizResultScreen(
+    evaluationTitle: String,
+    unitTitle: String,
+    returnLabel: String,
     score: Int,
     total: Int,
     questions: List<QuizQuestion>,
     attemptsLeft: Int,
     onRetry: () -> Unit,
-    onNavigate: (AppScreen) -> Unit
+    onReturn: () -> Unit
 ) {
     val incorrectCount = maxOf(0, total - score)
     val percentage = if (total > 0) (score * 100) / total else 0
+    val (resultBackground, resultText) = when (percentage) {
+        in 0..39 -> Color(0xFF9A252D) to Color.White
+        in 40..59 -> Color(0xFFFFD65A) to Color(0xFF332500)
+        else -> Color(0xFF16653A) to Color.White
+    }
     val stars = when {
         percentage >= 80 -> 3
         percentage >= 50 -> 2
@@ -55,9 +61,10 @@ fun QuizResultScreen(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             KidsTopBar(
-                title = "🎯 Resultado de la actividad",
-                subtitle = "Evaluación • Desglose",
-                onBack = { onNavigate(AppScreen.STUDENT_ACTIVITIES) }
+                section = "",
+                compact = true,
+                title = evaluationTitle,
+                subtitle = unitTitle,
             )
         }
     ) { innerPadding ->
@@ -77,111 +84,44 @@ fun QuizResultScreen(
                 .padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Trofeo
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                MaterialTheme.colorScheme.primaryContainer,
-                                MaterialTheme.colorScheme.secondaryContainer
-                            )
-                        )
-                    )
-                    .padding(24.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(emoji, fontSize = 64.sp)
-                    Text("$score/$total", fontSize = 40.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                    Text("respuestas correctas", fontSize = 13.sp, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                    Spacer(Modifier.height(8.dp))
-                    Text("⭐".repeat(stars) + "☆".repeat(3 - stars), fontSize = 28.sp)
-                    Spacer(Modifier.height(8.dp))
-                    KidsChip("🎯 $percentage% de logro", MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.onSurface)
-                }
-            }
-
-            Spacer(Modifier.height(16.dp))
-
-            Text(
-                text = headline,
-                fontSize = 22.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center
-            )
-
-            Spacer(Modifier.height(4.dp))
-
-            Text(
-                text = if (incorrectCount == 0) "¡Excelente! Has respondido todas las preguntas correctamente." else "Revisa las respuestas detalladas a continuación.",
-                fontSize = 13.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 16.dp)
-            )
-
-            Spacer(Modifier.height(16.dp))
-
-            // Intentos
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = KidBlue.copy(alpha = 0.12f)),
-                border = BorderStroke(2.dp, KidBlue),
-                elevation = CardDefaults.cardElevation(0.dp)
+                colors = CardDefaults.cardColors(containerColor = resultBackground, contentColor = resultText)
             ) {
-                Row(
-                    modifier = Modifier.padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("🔄", fontSize = 26.sp)
-                    Spacer(Modifier.width(10.dp))
-                    Column {
-                        Text(
-                            text = if (attemptsLeft > 0) "Te quedan $attemptsLeft intentos" else "Has agotado tus intentos",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = KidBlue
-                        )
-                        Text(
-                            text = "Se conserva tu mejor resultado.",
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(emoji, style = MaterialTheme.typography.headlineSmall)
+                        Column(Modifier.weight(1f)) {
+                            Text(headline, style = MaterialTheme.typography.titleMedium)
+                            Text("$score buenas · $incorrectCount malas",
+                                style = MaterialTheme.typography.bodyMedium)
+                        }
+                        Text("$percentage%", style = MaterialTheme.typography.titleLarge)
                     }
+                    Text("⭐".repeat(stars) + "☆".repeat(3 - stars), style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        if (attemptsLeft > 0) "Intentos disponibles: $attemptsLeft" else "Sin intentos disponibles",
+                        style = MaterialTheme.typography.labelMedium
+                    )
                 }
             }
 
-            Spacer(Modifier.height(24.dp))
-
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)),
-                border = BorderStroke(1.dp, KidBlue.copy(alpha = 0.16f)),
-                elevation = CardDefaults.cardElevation(2.dp)
-            ) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    KidsSectionTitle("📋 Resumen de tu intento")
-                    Spacer(Modifier.height(12.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        SummaryMetric("✅", score.toString(), "Correctas", KidGreen, Modifier.weight(1f))
-                        SummaryMetric("❌", incorrectCount.toString(), "Incorrectas", KidRed, Modifier.weight(1f))
-                        SummaryMetric("🎯", "$percentage%", "Logro", KidBlue, Modifier.weight(1f))
-                    }
-                }
+            if (attemptsLeft > 0) {
+                Spacer(Modifier.height(12.dp))
+                Text("Podrás revisar tus respuestas cuando ya no tengas intentos disponibles.",
+                    style = MaterialTheme.typography.bodyMedium)
             }
 
-            Spacer(Modifier.height(12.dp))
+            val reviewQuestions = if (attemptsLeft == 0) questions else emptyList()
+            if (reviewQuestions.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                Text("Revisa tus respuestas", modifier = Modifier.align(Alignment.Start),
+                    style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(8.dp))
+            }
 
-            questions.forEachIndexed { index, q ->
+            reviewQuestions.forEachIndexed { index, q ->
                 AnswerReviewCard(
                     number = index + 1,
                     question = q.contextText,
@@ -189,7 +129,7 @@ fun QuizResultScreen(
                     correctAnswer = q.options.getOrNull(q.correctIndex),
                     isCorrect = q.userSelectedIndex != null && q.userSelectedIndex == q.correctIndex
                 )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(6.dp))
             }
 
             Spacer(Modifier.height(20.dp))
@@ -199,14 +139,14 @@ fun QuizResultScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 OutlinedButton(
-                    onClick = { onNavigate(AppScreen.STUDENT_ACTIVITIES) },
+                    onClick = onReturn,
                     modifier = Modifier
                         .weight(1f)
-                        .height(56.dp),
+                        .heightIn(min = 48.dp),
                     shape = RoundedCornerShape(24.dp),
                     border = BorderStroke(2.dp, KidBlue)
                 ) {
-                    Text("📝 Actividades", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurface)
+                    Text(returnLabel, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurface)
                 }
 
                 if (attemptsLeft > 0) {
@@ -214,7 +154,7 @@ fun QuizResultScreen(
                         onClick = { onRetry() },
                         modifier = Modifier
                             .weight(1f)
-                            .height(56.dp),
+                            .heightIn(min = 48.dp),
                         shape = RoundedCornerShape(24.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = KidOrange)
                     ) {
@@ -225,27 +165,6 @@ fun QuizResultScreen(
 
             Spacer(Modifier.height(16.dp))
         }
-    }
-}
-
-@Composable
-private fun SummaryMetric(
-    icon: String,
-    value: String,
-    label: String,
-    color: Color,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(color.copy(alpha = 0.10f))
-            .padding(vertical = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(icon, fontSize = 20.sp)
-        Text(value, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = color)
-        Text(label, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -265,11 +184,11 @@ private fun AnswerReviewCard(
         border = BorderStroke(1.dp, accent.copy(alpha = 0.55f)),
         elevation = CardDefaults.cardElevation(0.dp)
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Column(modifier = Modifier.padding(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier
-                        .size(32.dp)
+                        .size(24.dp)
                         .clip(CircleShape)
                         .background(accent),
                     contentAlignment = Alignment.Center
@@ -290,7 +209,7 @@ private fun AnswerReviewCard(
                     fg = Color.White
                 )
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(6.dp))
             Text(
                 text = question,
                 fontSize = 14.sp,
@@ -314,7 +233,7 @@ private fun AnswerLine(label: String, value: String, color: Color) {
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f))
     ) {
-        Column(modifier = Modifier.padding(10.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
             Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = color)
             Text(value, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
         }

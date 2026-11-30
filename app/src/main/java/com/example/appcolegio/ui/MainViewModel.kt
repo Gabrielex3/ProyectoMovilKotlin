@@ -70,7 +70,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _selectedUtpRequestId = MutableStateFlow<String?>(null)
     fun selectUtpRequest(id: String) { _selectedUtpRequestId.value = id }
     fun selectedReviewUnit() = getAllUnits().find { it.id == _selectedUtpRequestId.value }
-    fun reviewQuestions(id: String) = repository.getQuestionsForQuiz(id)
+    suspend fun loadSelectedReviewUnit() = selectedReviewUnit()?.let { repository.loadReviewUnit(it) }
     fun getUtpStatusForRequest(id: String) = getAllUnits().find { it.id == id }?.approvalStatus.orEmpty()
 
     private val _assignmentConfigState = MutableStateFlow(repository.getAssignmentConfig())
@@ -87,6 +87,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _answeredQuestionsState = MutableStateFlow<List<QuizQuestion>>(emptyList())
     val answeredQuestionsState: StateFlow<List<QuizQuestion>> = _answeredQuestionsState.asStateFlow()
 
+    fun logoutSession() {
+        repository.logoutSession()
+        _currentUsername.value = ""
+    }
+
     fun setThemeMode(mode: ThemeMode) {
         _themeMode.value = mode
     }
@@ -97,15 +102,41 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         return role
     }
 
+    private val _catalogLoading = MutableStateFlow(false)
+    val catalogLoading = _catalogLoading.asStateFlow()
+    private val _catalogError = MutableStateFlow(false)
+    val catalogError = _catalogError.asStateFlow()
+
+    fun retryCatalog() {
+        if (_catalogLoading.value) return
+        viewModelScope.launch { loadCatalog() }
+    }
+
+    private suspend fun loadCatalog() {
+        _catalogLoading.value = true
+        _catalogError.value = false
+        try {
+            repository.refresh()
+            _progressVersion.value += 1
+        } catch (error: kotlinx.coroutines.CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            _catalogError.value = true
+        } finally {
+            _catalogLoading.value = false
+        }
+    }
+
     fun loginFromApi(username: String, pass: String, onResult: (String?, String?) -> Unit) {
         viewModelScope.launch {
             try {
                 val role = repository.loginFromApi(username, pass)
                 _currentUsername.value = username
+                _catalogLoading.value = true
                 onResult(role, null)
-                // La navegación no debe esperar la carga completa del catálogo.
-                runCatching { repository.refresh() }
+                loadCatalog()
             } catch (error: Exception) {
+                if (error is kotlinx.coroutines.CancellationException) throw error
                 val detail = error.message?.takeIf { it.isNotBlank() } ?: error.javaClass.simpleName
                 onResult(null, detail)
             }
@@ -133,8 +164,29 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _selectedSubjectId.value = subjectId
     }
 
-    fun setCurrentQuizId(quizId: String) {
+    var quizOrigin: AppScreen = AppScreen.STUDENT_ACTIVITIES
+        private set
+
+    fun currentQuizUnit(): UnitItem? =
+        repository.getAllUnits().firstOrNull { unit -> unit.quizzes.any { it.id == _currentQuizId.value } }
+
+    fun currentQuizTitle(): String =
+        currentQuizUnit()?.quizzes?.firstOrNull { it.id == _currentQuizId.value }?.title ?: "Evaluación"
+
+    fun setCurrentQuizId(quizId: String) = selectQuiz(quizId, AppScreen.STUDENT_ACTIVITIES)
+
+    fun selectQuiz(quizId: String, origin: AppScreen) {
         _currentQuizId.value = quizId
+        quizOrigin = origin
+        val unit = currentQuizUnit()
+        if (origin == AppScreen.UNIT_DETAIL && unit != null) {
+            _selectedUnitId.value = unit.id
+            _selectedSubjectId.value = unit.subjectId
+        }
+        val best = unit?.quizzes?.firstOrNull { it.id == quizId }?.best
+        _quizResultScore.value = best?.first ?: 0
+        _quizTotalQuestions.value = best?.second ?: 0
+        _answeredQuestionsState.value = emptyList()
     }
 
     fun getUnitForSelectedSubject(): List<UnitItem> {
@@ -147,13 +199,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         return repository.getQuestionsForSelectedSubject(_selectedSubjectId.value)
     }
 
-    fun getQuestionsForCurrentQuiz(): List<QuizQuestion> {
-        return repository.getQuestionsForQuiz(_currentQuizId.value)
-    }
+    suspend fun loadQuestionsForCurrentQuiz() = repository.questionsForQuiz(_currentQuizId.value)
 
     private fun quizzes() = repository.getAllUnits().flatMap { it.quizzes }
     fun getBestScoresForCurrentUser() = quizzes().mapNotNull { q -> q.best?.let { q.id to it } }.toMap()
     fun getAttemptsLeftForQuiz(id: String) = quizzes().find { it.id == id }?.let { (it.maxAttempts - it.used).coerceAtLeast(0) } ?: 0
+    suspend fun currentQuizFeedback() = repository.quizFeedback(_currentQuizId.value)
     fun getAttemptsLeft() = getAttemptsLeftForQuiz(_currentQuizId.value)
     fun canTakeQuiz() = getAttemptsLeft() > 0
 
@@ -170,8 +221,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     question.copy(correctIndex = result.correctAnswers[question.id] ?: question.correctIndex)
                 }
                 repository.confirmAttempt(id, result)
-                repository.contentIdForQuiz(id)?.let { repository.markProgress(it, "QUIZ", id) }
                 done(null)
+                viewModelScope.launch {
+                    try {
+                        repository.contentIdForQuiz(id)?.let { repository.markProgress(it, "QUIZ", id) }
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        // The submitted attempt is already saved and remains the source for its result.
+                    }
+                }
             } catch (e: retrofit2.HttpException) {
                 if (e.code() == 403) runCatching { repository.refresh() }
                 done(if (e.code() == 403) "Intento no permitido" else "Error al enviar: HTTP ${e.code()}")
@@ -221,6 +280,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun reviewUnit(id: String, status: String, notes: String?, done: (String?) -> Unit) {
         viewModelScope.launch {
             val result = runCatching { repository.review(id, status, notes) }
+            if (result.isSuccess) _progressVersion.value += 1
             done(result.exceptionOrNull()?.let { it.localizedMessage ?: "Error al guardar" })
         }
     }
@@ -232,4 +292,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun getLearningObjectives(): List<LearningObjective> {
         return repository.getLearningObjectives()
     }
+
+    suspend fun loadTeacherUnits(): List<UnitItem> {
+        repository.refresh()
+        return repository.getAllUnits()
+    }
+
+    suspend fun courseProgress() = repository.courseProgress()
+    suspend fun setQuizAttempts(id: String, max: Int) = repository.setAttempts(id, max)
+    suspend fun validateReport(id: String) = repository.validateReport(id)
+    suspend fun downloadReport(id: String) = repository.downloadReport(id)
 }

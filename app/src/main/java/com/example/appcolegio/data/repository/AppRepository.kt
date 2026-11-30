@@ -5,8 +5,9 @@ import com.example.appcolegio.data.remote.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-class AppRepository(@Suppress("UNUSED_PARAMETER") legacyDb: Any? = null) {
+class AppRepository {
     private val remote = RemoteSchoolRepository(isDebug = true)
+    private var studentSession = false
     private var subjects = emptyList<SubjectItem>()
     private var units = emptyMap<String, List<UnitItem>>()
     private var questions = emptyMap<String, List<QuizQuestion>>()
@@ -14,17 +15,28 @@ class AppRepository(@Suppress("UNUSED_PARAMETER") legacyDb: Any? = null) {
     private var approval = UtpApprovalState("PENDIENTE", criteria = emptyList())
     private var config = AssignmentConfig()
 
+    fun logoutSession() {
+        remote.logout()
+        studentSession = false
+        profile = UserProfile("", "", "", "", "")
+        subjects = emptyList()
+        units = emptyMap()
+        questions = emptyMap()
+    }
+
     fun login(username: String, password: String): String? = null
 
     suspend fun loginFromApi(username: String, password: String): String {
         val response = remote.login(username, password)
+        studentSession = response.role.equals("ESTUDIANTE", ignoreCase = true)
         profile = profileFor(response.username, response.role)
         return response.role
     }
 
     suspend fun refresh() = withContext(Dispatchers.IO) {
-        val apiSubjects = remote.api.subjects()
-        val apiContents = remote.api.contents().map { remote.api.content(it.id) }
+        val studentCatalog = if (studentSession) remote.api.studentCatalog() else null
+        val apiSubjects = studentCatalog?.subjects ?: remote.api.subjects()
+        val apiContents = studentCatalog?.contents ?: remote.api.contents()
         subjects = apiSubjects.mapIndexed { index, item ->
             SubjectItem(item.id, item.nombre, item.subtitulo, 0, subjectColor(index))
         }
@@ -37,8 +49,9 @@ class AppRepository(@Suppress("UNUSED_PARAMETER") legacyDb: Any? = null) {
                     unitNumber = content.unitNumber,
                     unitTitle = content.titulo,
                     description = content.descripcion,
-                    progressPercent = content.progreso.coerceIn(0, 100),
+                    progressPercent = content.progreso.coerceIn(0.0, 100.0).toInt(),
                     createdAt = content.createdAt,
+                    reportValidated = content.reportValidated == 1,
                     approvalStatus = content.estado,
                     observations = content.observaciones,
                     isAuthorizedByUtp = content.estado == "AUTORIZADO",
@@ -49,8 +62,7 @@ class AppRepository(@Suppress("UNUSED_PARAMETER") legacyDb: Any? = null) {
                     interactiveContents = content.interactivos.orEmpty().map {
                         InteractiveItem(it.title, it.title, it.description.orEmpty())
                     }.toMutableList(),
-                    quizzes = content.quizzes.orEmpty().map { QuizItem(it.id, it.titulo, emptyList(), it.max, it.used,
-                        if (it.mejor_puntaje != null && it.total_preguntas != null) it.mejor_puntaje to it.total_preguntas else null) }.toMutableList()
+                    quizzes = content.quizzes.orEmpty().map { it.toQuizItem() }.toMutableList()
                 )
             }
         }
@@ -64,29 +76,22 @@ class AppRepository(@Suppress("UNUSED_PARAMETER") legacyDb: Any? = null) {
                 ?: subject.progressPercent
             subject.copy(progressPercent = progress.coerceIn(0, 100))
         }
-        val loadedQuestions = mutableMapOf<String, List<QuizQuestion>>()
-        mapped.values.flatten().flatMap { it.quizzes }.forEach { quiz ->
-            val apiQuestions = runCatching { remote.api.questions(quiz.id) }.getOrDefault(emptyList())
-            loadedQuestions[quiz.id] = apiQuestions.map {
-                QuizQuestion(it.id, title = it.title, contextText = it.contextText, options = it.options, correctIndex = -1)
-            }
-        }
-        val enrichedQuestions = mutableMapOf<String, List<QuizQuestion>>()
-        units = units.mapValues { (_, unitList) ->
-            unitList.map { unit ->
-                unit.copy(
-                    quizzes = unit.quizzes.map { quiz ->
-                        val quizQuestions = loadedQuestions[quiz.id].orEmpty().map { question ->
-                            question.copy(subjectId = unit.subjectId, subjectName = unit.subjectName)
-                        }
-                        enrichedQuestions[quiz.id] = quizQuestions
-                        quiz.copy(questions = quizQuestions)
-                    }.toMutableList()
-                )
-            }
-        }
-        questions = enrichedQuestions
+        questions = emptyMap()
         approval = approval.copy(status = apiContents.firstOrNull()?.estado ?: "PENDIENTE")
+    }
+
+    private fun ApiQuiz.toQuizItem() = QuizItem(
+        id, titulo, emptyList(), max, used,
+        if (mejor_puntaje != null && total_preguntas != null) mejor_puntaje to total_preguntas else null,
+        questionCount = total_preguntas ?: 0
+    )
+
+    suspend fun loadReviewUnit(unit: UnitItem): UnitItem {
+        val detail = remote.api.content(unit.id)
+        val quizzes = detail.quizzes.orEmpty().map { quiz ->
+            quiz.toQuizItem().copy(questions = questionsForQuiz(quiz.id))
+        }.toMutableList()
+        return unit.copy(quizzes = quizzes, approvalStatus = detail.estado, observations = detail.observaciones)
     }
 
     suspend fun questionsForQuiz(quizId: String): List<QuizQuestion> = withContext(Dispatchers.IO) {
@@ -99,7 +104,7 @@ class AppRepository(@Suppress("UNUSED_PARAMETER") legacyDb: Any? = null) {
                 title = it.title,
                 contextText = it.contextText,
                 options = it.options,
-                correctIndex = -1
+                correctIndex = it.correctIndex ?: -1
             )
         }
         questions = questions + (quizId to result)
@@ -135,7 +140,15 @@ class AppRepository(@Suppress("UNUSED_PARAMETER") legacyDb: Any? = null) {
 
     suspend fun setAttempts(id: String, max: Int) {
         remote.api.limit(id, AttemptLimit(max))
-        refresh()
+    }
+
+    suspend fun courseProgress() = remote.api.courseProgress()
+    suspend fun validateReport(id: String) = remote.api.validate(id)
+    suspend fun downloadReport(id: String) = remote.api.download(id).use { it.bytes() }
+
+    suspend fun quizFeedback(quizId: String) = remote.api.feedback(quizId).map {
+        QuizQuestion(it.id, title = it.title, contextText = it.contextText, options = it.options,
+            correctIndex = it.correctIndex, userSelectedIndex = it.userSelectedIndex)
     }
 
     suspend fun submit(quizId: String, answers: Map<Int, Int>) =

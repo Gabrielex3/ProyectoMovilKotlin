@@ -1,5 +1,7 @@
 package com.example.appcolegio.ui.screens.teacher
 
+import com.example.appcolegio.ui.theme.ThemeMode
+
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -37,11 +39,17 @@ import com.example.appcolegio.ui.AppScreen
 
 @Composable
 fun TeacherManagementScreen(
+    teacherName: String,
+    themeMode: ThemeMode,
+    onThemeChange: (ThemeMode) -> Unit,
     subjects: List<SubjectItem>,
     units: List<UnitItem> = emptyList(),
     onCreateContent: (String?, NewContent, (String?) -> Unit) -> Unit,
+    currentUnits: () -> List<UnitItem> = { units },
     onNavigate: (AppScreen) -> Unit
 ) {
+    var displayedUnits by remember(units) { mutableStateOf(units) }
+    var saving by remember { mutableStateOf(false) }
     var selectedSubjectId by remember { mutableStateOf(subjects.firstOrNull()?.id ?: "SUBJ_1") }
     var editingUnitId by remember { mutableStateOf<String?>(null) }
 
@@ -61,7 +69,7 @@ fun TeacherManagementScreen(
     val pendingInteractive = remember { mutableStateListOf<InteractiveItem>() }
 
     val context = LocalContext.current
-    val unitsForSubj = units.filter { it.subjectId == selectedSubjectId }
+    val unitsForSubj = displayedUnits.filter { it.subjectId == selectedSubjectId }
 
     fun resetForm() {
         editingUnitId = null
@@ -75,13 +83,12 @@ fun TeacherManagementScreen(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            TeacherTopBar(
-                title = "Gestión curricular",
-                subtitle = "Docente • Unidades enviadas a UTP",
-                onBack = { onNavigate(AppScreen.TEACHER_HOME) },
-                trailing = {
-                    if (editingUnitId != null) TeacherStatusPill("Editando", TeacherInfo)
-                }
+            TeacherSectionHeaderBar(
+                section = "Apartado Asignar",
+                name = teacherName,
+                themeMode = themeMode,
+                onThemeChange = onThemeChange,
+                onExit = { onNavigate(AppScreen.PROFILE_SELECTION) }
             )
         },
         bottomBar = {
@@ -110,6 +117,7 @@ fun TeacherManagementScreen(
                         }
 
                         Button(
+                            enabled = !saving,
                             onClick = {
                                 if (unitTitle.isBlank()) {
                                     Toast.makeText(context, "Ingresa al menos el título de la unidad", Toast.LENGTH_SHORT).show()
@@ -122,8 +130,13 @@ fun TeacherManagementScreen(
                                     emptyList(), pendingContents.map { mapOf("title" to it.title, "bodyText" to it.bodyText) },
                                     pendingInteractive.map { mapOf("title" to it.title, "description" to it.description, "type" to it.type) },
                                     pendingOas.map { mapOf("code" to it.code, "description" to it.description) })
+                                saving = true
                                 onCreateContent(editingUnitId, content) { error ->
-                                    if (error == null) resetForm()
+                                    saving = false
+                                    if (error == null) {
+                                        displayedUnits = currentUnits()
+                                        resetForm()
+                                    }
                                     Toast.makeText(context, error ?: "Unidad enviada a UTP", Toast.LENGTH_LONG).show()
                                 }
                             },
@@ -229,8 +242,17 @@ fun TeacherManagementScreen(
                             )
                             Spacer(Modifier.width(8.dp))
                             TeacherStatusPill(
-                                text = if (unit.isAuthorizedByUtp) "Autorizada UTP" else "Pendiente UTP",
-                                color = if (unit.isAuthorizedByUtp) TeacherOk else TeacherWarn
+                                text = when (unit.approvalStatus) {
+                                    "AUTORIZADO" -> "Autorizada UTP"
+                                    "RECHAZADO" -> "Rechazada UTP"
+                                    "CAMBIOS_SOLICITADOS" -> "Cambios solicitados"
+                                    else -> "Pendiente UTP"
+                                },
+                                color = when (unit.approvalStatus) {
+                                    "AUTORIZADO" -> TeacherOk
+                                    "RECHAZADO" -> MaterialTheme.colorScheme.error
+                                    else -> TeacherWarn
+                                }
                             )
                         }
                         Spacer(Modifier.height(4.dp))
@@ -239,6 +261,10 @@ fun TeacherManagementScreen(
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        unit.observations?.takeIf { it.isNotBlank() }?.let { observation ->
+                            Spacer(Modifier.height(6.dp))
+                            Text("Observación de UTP: $observation", style = MaterialTheme.typography.bodySmall)
+                        }
                         Spacer(Modifier.height(10.dp))
                         Text(
                             "${unit.learningObjectives.size} OAs  ·  ${unit.contents.size} contenidos  ·  ${unit.interactiveContents.size} interactivos",

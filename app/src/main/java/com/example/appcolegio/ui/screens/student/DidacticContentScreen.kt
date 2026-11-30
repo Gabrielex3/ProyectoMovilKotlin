@@ -64,7 +64,6 @@ fun DidacticContentScreen(
                 title = style.emoji + " " + (unit?.subjectName ?: "Asignatura"),
                 subtitle = "Unidad " + (unit?.unitNumber ?: "") + " · Contenido interactivo",
                 color = style.color,
-                onBack = { onNavigate(AppScreen.UNIT_DETAIL) }
             )
         }
     ) { padding ->

@@ -1,5 +1,7 @@
 package com.example.appcolegio.ui.screens.teacher
 
+import com.example.appcolegio.ui.theme.ThemeMode
+
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -34,6 +36,9 @@ import com.example.appcolegio.ui.AppScreen
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CreateQuizScreen(
+    teacherName: String,
+    themeMode: ThemeMode,
+    onThemeChange: (ThemeMode) -> Unit,
     subjects: List<SubjectItem>,
     units: List<UnitItem> = emptyList(),
     onCreateQuiz: (String, com.example.appcolegio.data.remote.NewQuiz, (String?) -> Unit) -> Unit,
@@ -57,16 +62,13 @@ fun CreateQuizScreen(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            TeacherTopBar(
-                title = "Creador de quizzes",
-                subtitle = "Docente • Múltiples preguntas",
-                onBack = { onNavigate(AppScreen.CONTENT_ASSIGNMENT) },
-                trailing = {
-                    TeacherStatusPill(
-                        "${pendingQuestions.size} ${if (pendingQuestions.size == 1) "pregunta" else "preguntas"}",
-                        TeacherAccent
-                    )
-                }
+            TeacherSectionHeaderBar(
+                section = "Apartado Quizzes",
+                name = teacherName,
+                themeMode = themeMode,
+                onThemeChange = onThemeChange,
+                onExit = { onNavigate(AppScreen.PROFILE_SELECTION) },
+                onBack = { onNavigate(AppScreen.TEACHER_QUIZZES) }
             )
         },
         bottomBar = {

@@ -15,7 +15,7 @@ data class ApiContent(
     @SerializedName("asignatura_id") val subjectId: String,
     val titulo: String,
     val descripcion: String,
-    @SerializedName("progreso_personalizado") val progreso: Int = 0,
+    @SerializedName("progreso_personalizado") val progreso: Double = 0.0,
     val estado: String,
     val observaciones: String?,
     val recursos: List<ApiResource>?,
@@ -23,7 +23,8 @@ data class ApiContent(
     val objetivos: List<ApiObjective>?,
     @SerializedName("numero_unidad") val unitNumber: Int,
     @SerializedName("creado_en") val createdAt: String?,
-    val quizzes: List<ApiQuiz>?
+    val quizzes: List<ApiQuiz>?,
+    @SerializedName("informe_validado") val reportValidated: Int = 0
 )
 data class ApiResource(val title: String, val bodyText: String?, val description: String?)
 data class ApiObjective(val code: String, val description: String)
@@ -34,7 +35,15 @@ data class ApiQuiz(
     @SerializedName("intentos_realizados") val used: Int,
     val mejor_puntaje: Int?, val total_preguntas: Int?
 )
-data class ApiQuestion(val id: Int, val title: String, val contextText: String, val options: List<String>)
+data class ApiQuestion(val id: Int, val title: String, val contextText: String, val options: List<String>, val correctIndex: Int? = null)
+data class ApiFeedbackQuestion(
+    val id: Int,
+    val title: String,
+    val contextText: String,
+    val options: List<String>,
+    val correctIndex: Int,
+    val userSelectedIndex: Int?
+)
 data class NewQuestion(val title: String, val contextText: String, val options: List<String>, val correctIndex: Int)
 data class NewQuiz(val title: String, val maxIntentos: Int, val questions: List<NewQuestion>)
 data class NewContent(
@@ -58,7 +67,16 @@ data class ApiResult(
     val correctAnswers: Map<Int, Int> = emptyMap()
 )
 
+data class CourseProgress(val estudiante: String, val asignatura: String, val total: Long, val completados: Long)
+
+data class StudentCatalog(val subjects: List<ApiSubject>, val contents: List<ApiContent>)
+
+data class LoginRequest(val username: String, val password: String)
+data class LoginResponse(val id: Long, val username: String, val role: String)
+
 interface SchoolRest {
+    @GET("api/estudiante/catalogo") suspend fun studentCatalog(): StudentCatalog
+    @GET("api/docente/progreso") suspend fun courseProgress(): List<CourseProgress>
     @POST("api/auth/login") suspend fun login(@Body request: LoginRequest): LoginResponse
     @GET("api/asignaturas") suspend fun subjects(): List<ApiSubject>
     @GET("api/contenidos") suspend fun contents(): List<ApiContent>
@@ -69,6 +87,7 @@ interface SchoolRest {
     @PATCH("api/contenidos/{id}/autorizar") suspend fun review(@Path("id") id: String, @Body review: ReviewContent)
     @PATCH("api/actividades/{id}/intentos") suspend fun limit(@Path("id") id: String, @Body limit: AttemptLimit)
     @GET("api/actividades/{id}/preguntas") suspend fun questions(@Path("id") id: String): List<ApiQuestion>
+    @GET("api/actividades/{id}/retroalimentacion") suspend fun feedback(@Path("id") id: String): List<ApiFeedbackQuestion>
     @POST("api/actividades/{id}/intentos") suspend fun submit(@Path("id") id: String, @Body answers: QuizSubmission): ApiResult
     @POST("api/progreso/{id}") suspend fun progress(@Path("id") id: String, @Body request: ProgressRequest)
     @POST("api/docente/informes/{id}/validar") suspend fun validate(@Path("id") id: String)

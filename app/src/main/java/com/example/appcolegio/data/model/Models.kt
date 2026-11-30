@@ -37,7 +37,8 @@ data class QuizItem(
     val questions: List<QuizQuestion>,
     val maxAttempts: Int = 0,
     val used: Int = 0,
-    val best: Pair<Int, Int>? = null
+    val best: Pair<Int, Int>? = null,
+    val questionCount: Int = questions.size
 )
 
 data class UnitItem(
@@ -54,6 +55,7 @@ data class UnitItem(
     val interactiveContents: MutableList<InteractiveItem> = mutableListOf(),
     val quizzes: MutableList<QuizItem> = mutableListOf(),
     val createdAt: String? = null,
+    val reportValidated: Boolean = false,
     val approvalStatus: String = "PENDIENTE",
     val observations: String? = null
 )

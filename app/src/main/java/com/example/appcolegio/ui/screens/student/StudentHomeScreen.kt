@@ -5,7 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -29,6 +28,8 @@ import com.example.appcolegio.data.model.SubjectItem
 import com.example.appcolegio.data.model.UnitItem
 import com.example.appcolegio.data.model.UserProfile
 import com.example.appcolegio.ui.AppScreen
+import com.example.appcolegio.ui.screens.teacher.TeacherSectionHeaderBar
+import com.example.appcolegio.ui.theme.ThemeMode
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -36,11 +37,16 @@ import java.util.Locale
 @Composable
 fun StudentHomeScreen(
     user: UserProfile,
+    catalogLoading: Boolean = false,
+    catalogError: Boolean = false,
+    onRetryCatalog: () -> Unit = {},
     subjects: List<SubjectItem>,
     units: List<UnitItem> = emptyList(),
     onSelectQuiz: (String) -> Unit = {},
     onSelectUnit: (UnitItem) -> Unit = {},
     onSelectSubject: (String) -> Unit,
+    themeMode: ThemeMode,
+    onThemeChange: (ThemeMode) -> Unit,
     onNavigate: (AppScreen) -> Unit
 ) {
     val overall = when {
@@ -49,105 +55,79 @@ fun StudentHomeScreen(
         else -> 0
     }
     val level = overall / 10 + 1
-    val firstName = user.name.split(" ").first()
-    val todayLabel = SimpleDateFormat("EEEE d 'de' MMMM", Locale("es", "CL"))
+    val todayLabel = SimpleDateFormat("EEEE d 'de' MMMM 'de' yyyy", Locale("es", "CL"))
         .format(Date())
         .replaceFirstChar { it.uppercase() }
 
-    val defaults = listOf(
-        Triple("Ciencias Naturales", "Unidad 2: La energía", 44),
-        Triple("Lenguaje y Com.", "Unidad 1: Mitos y leyendas", 72),
-        Triple("Matemática", "Unidad 1: Fracciones", 58),
-        Triple("Historia y C. S.", "Unidad 1: Chile republicano", 31)
-    )
-
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            TeacherSectionHeaderBar(
+                section = "Apartado estudiante",
+                name = user.name,
+                themeMode = themeMode,
+                onThemeChange = onThemeChange,
+                onExit = { onNavigate(AppScreen.PROFILE_SELECTION) }
+            )
+        },
         bottomBar = { StudentBottomBar(selected = 0, onNavigate = onNavigate) }
     ) { innerPadding ->
+        if (catalogLoading) {
+            Box(
+                modifier = Modifier.fillMaxSize().padding(innerPadding),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    androidx.compose.material3.CircularProgressIndicator(
+                        modifier = Modifier.size(32.dp),
+                        strokeWidth = 3.dp
+                    )
+                    Text("Cargando contenido…", style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            return@Scaffold
+        }
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
         ) {
-            // ---------- Bienvenida ----------
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp))
-                    .background(Brush.verticalGradient(listOf(KidBlue, KidBlueDark)))
-                    .statusBarsPadding()
-                    .padding(20.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(72.dp)
-                            .clip(CircleShape)
-                            .background(KidYellow)
-                            .clickable { onNavigate(AppScreen.PROFILE_SELECTION) },
-                        contentAlignment = Alignment.Center
-                    ) { Text("🧑‍🚀", fontSize = 40.sp) }
-
-                    Spacer(Modifier.width(14.dp))
-
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            "¡Hola, $firstName! 👋",
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = Color.White
-                        )
-                        Text(
-                            "${user.courseInfo} • $todayLabel",
-                            fontSize = 12.sp,
-                            color = Color.White.copy(alpha = 0.9f)
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        KidsChip(
-                            text = "🔄 Cambiar perfil",
-                            bg = Color.White.copy(alpha = 0.2f),
-                            fg = Color.White,
-                            modifier = Modifier.clickable { onNavigate(AppScreen.PROFILE_SELECTION) }
-                        )
-                    }
-                }
-
-                Spacer(Modifier.height(18.dp))
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    KidsChip("⭐ Nivel $level", KidYellow, KidInk)
-                    Spacer(Modifier.weight(1f))
-                    Text(
-                        "$overall% de tus aventuras",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
-                    )
-                }
-
-                Spacer(Modifier.height(8.dp))
-                KidsProgressBar(overall / 100f, KidYellow, KidBlueDark, 14.dp)
-                Spacer(Modifier.height(16.dp))
-
-                Button(
-                    onClick = {
-                        onSelectSubject("SUBJ_1")
-                        onNavigate(AppScreen.UNIT_DETAIL)
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = KidOrange),
-                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 6.dp)
+            if (catalogError) {
+                Column(
+                    Modifier.fillMaxWidth().padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    Text("No se pudieron cargar tus asignaturas.")
+                    androidx.compose.material3.OutlinedButton(onClick = onRetryCatalog) { Text("Reintentar") }
+                }
+                return@Column
+            }
+
+            Card(
+                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp),
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF174C9B), contentColor = Color.White)
+            ) {
+                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(todayLabel, style = MaterialTheme.typography.labelMedium)
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Mi avance en el curso", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                        KidsChip("⭐ Nivel $level", KidYellow, KidInk)
+                    }
+                    Text("$overall % completado", style = MaterialTheme.typography.headlineSmall)
+                    KidsProgressBar(overall / 100f, KidYellow, Color(0xFF12366D), 12.dp)
                     Text(
-                        "⚡ Continúa: \"La energía se transforma\"",
-                        color = Color.White,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 14.sp
+                        if (overall >= 100) "¡Completaste el curso!" else "Lee y completa actividades para seguir avanzando.",
+                        style = MaterialTheme.typography.bodyMedium
                     )
                 }
             }
@@ -171,7 +151,7 @@ fun StudentHomeScreen(
 
                 Spacer(Modifier.height(12.dp))
 
-                (0..3).map { i -> subjects.getOrNull(i) to defaults[i] }
+                subjects.take(4)
                     .chunked(2)
                     .forEach { pair ->
                         Row(
@@ -180,16 +160,17 @@ fun StudentHomeScreen(
                                 .height(IntrinsicSize.Max),
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            pair.forEach { (s, d) ->
+                            pair.forEach { subject ->
+                                val unitCount = units.count { it.subjectId == subject.id }
                                 SubjectCard(
-                                    title = s?.name ?: d.first,
-                                    subtitle = s?.subtitle ?: d.second,
-                                    percent = s?.progressPercent ?: d.third,
+                                    title = subject.name,
+                                    subtitle = "$unitCount ${if (unitCount == 1) "unidad" else "unidades"}",
+                                    percent = subject.progressPercent,
                                     modifier = Modifier
                                         .weight(1f)
                                         .fillMaxHeight(),
                                     onClick = {
-                                        if (s != null) onSelectSubject(s.id)
+                                        onSelectSubject(subject.id)
                                         onNavigate(AppScreen.UNIT_DETAIL)
                                     }
                                 )

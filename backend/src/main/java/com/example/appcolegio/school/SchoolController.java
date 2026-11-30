@@ -25,6 +25,12 @@ public class SchoolController {
         return service.subjects();
     }
 
+    @GetMapping("/estudiante/catalogo")
+    @PreAuthorize("hasRole('ESTUDIANTE')")
+    public Map<String, Object> studentCatalog(Principal principal) {
+        return service.studentCatalog(principal.getName());
+    }
+
     @GetMapping("/contenidos")
     public List<Map<String, Object>> contents(Principal principal) {
         return service.contents(principal.getName());
@@ -75,6 +81,12 @@ public class SchoolController {
         return service.questions(principal.getName(), id);
     }
 
+    @GetMapping("/actividades/{id}/retroalimentacion")
+    @PreAuthorize("hasRole('ESTUDIANTE')")
+    public JsonNode feedback(Principal principal, @PathVariable String id) {
+        return service.feedback(principal.getName(), id);
+    }
+
     @PostMapping("/actividades/{id}/intentos")
     @PreAuthorize("hasRole('ESTUDIANTE')")
     @ResponseStatus(HttpStatus.CREATED)
@@ -88,6 +100,12 @@ public class SchoolController {
         service.progress(principal.getName(), id, request);
     }
 
+    @GetMapping("/docente/progreso")
+    @PreAuthorize("hasRole('DOCENTE')")
+    public List<Map<String, Object>> courseProgress(Principal principal) {
+        return service.courseProgress(principal.getName());
+    }
+
     @PostMapping("/docente/informes/{id}/validar")
     @PreAuthorize("hasRole('DOCENTE')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -99,8 +117,8 @@ public class SchoolController {
     @PreAuthorize("hasRole('DOCENTE')")
     public ResponseEntity<String> downloadReport(Principal principal, @PathVariable String id) {
         String report = service.downloadReport(principal.getName(), id);
-        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON)
-            .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"informe-pedagogico.json\"")
+        return ResponseEntity.ok().contentType(new MediaType("text", "plain", java.nio.charset.StandardCharsets.UTF_8))
+            .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"informe-pedagogico.txt\"")
             .body(report);
     }
 }
