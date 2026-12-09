@@ -3,12 +3,16 @@ package com.example.appcolegio.ui.screens.student
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import com.example.appcolegio.R
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Assignment
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -23,6 +27,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -113,41 +118,54 @@ internal fun KidsSectionTitle(text: String) {
 @Composable
 internal fun KidsTopBar(
     title: String,
-    subtitle: String,
+    subtitle: String = "",
     color: Color = KidBlue,
-    onBack: (() -> Unit)? = null,
     trailing: @Composable () -> Unit = {},
+    section: String = "Apartado Asignaturas",
+    compact: Boolean = false,
     bottom: @Composable ColumnScope.() -> Unit = {}
 ) {
+    val colors = MaterialTheme.colorScheme
+    val dark = colors.background.luminance() < 0.5f
+    val headerText = if (dark) colors.onSurface else Color.White
+    val headerBrush = if (dark) Brush.verticalGradient(listOf(colors.surfaceContainer, colors.surfaceContainer))
+    else Brush.verticalGradient(listOf(color, lerp(color, Color.Black, 0.25f)))
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
-            .background(Brush.verticalGradient(listOf(color, lerp(color, Color.Black, 0.25f))))
+            .background(headerBrush)
             .statusBarsPadding()
-            .padding(horizontal = 8.dp, vertical = 10.dp)
+            .padding(horizontal = 16.dp, vertical = if (compact) 8.dp else 18.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (onBack != null) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver", tint = Color.White)
-                }
-            } else {
-                Spacer(Modifier.width(12.dp))
-            }
+        Row(Modifier.heightIn(min = if (compact) 48.dp else 60.dp), verticalAlignment = Alignment.CenterVertically) {
+            Image(
+                painter = painterResource(R.drawable.logoapp),
+                contentDescription = null,
+                modifier = Modifier.size(if (compact) 40.dp else 52.dp).clip(RoundedCornerShape(10.dp))
+            )
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    text = title,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color.White,
+                    "Escuela Escritora Marcela Paz",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = headerText,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                if (section.isNotBlank()) Text(section, style = MaterialTheme.typography.labelMedium, color = headerText)
                 Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = headerText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (subtitle.isNotBlank()) Text(
                     text = subtitle,
                     fontSize = 12.sp,
-                    color = Color.White.copy(alpha = 0.9f),
+                    color = headerText.copy(alpha = 0.9f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -162,19 +180,21 @@ internal fun KidsTopBar(
 @Composable
 internal fun StudentBottomBar(selected: Int, onNavigate: (AppScreen) -> Unit) {
     val items = listOf(
-        Triple("🏠", "Inicio", AppScreen.STUDENT_HOME),
-        Triple("📚", "Asignaturas", AppScreen.SUBJECTS_LIST),
-        Triple("📝", "Actividades", AppScreen.STUDENT_ACTIVITIES)
+        Triple(Icons.Default.Home, "Inicio", AppScreen.STUDENT_HOME),
+        Triple(Icons.Default.School, "Asignaturas", AppScreen.SUBJECTS_LIST),
+        Triple(Icons.AutoMirrored.Filled.Assignment, "Actividades", AppScreen.STUDENT_ACTIVITIES)
     )
     NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-        items.forEachIndexed { index, (emoji, label, screen) ->
+        items.forEachIndexed { index, (icon, label, screen) ->
             NavigationBarItem(
                 selected = selected == index,
                 onClick = { onNavigate(screen) },
-                icon = { Text(emoji, fontSize = 24.sp) },
-                label = { Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold) },
+                icon = { Icon(icon, contentDescription = null) },
+                label = { Text(label) },
                 colors = NavigationBarItemDefaults.colors(
-                    indicatorColor = KidYellow.copy(alpha = 0.5f)
+                    selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                    indicatorColor = MaterialTheme.colorScheme.secondaryContainer
                 )
             )
         }

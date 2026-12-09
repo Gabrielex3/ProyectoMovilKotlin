@@ -13,6 +13,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.filled.Analytics
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -103,15 +104,22 @@ internal fun TeacherTopBar(
 @Composable
 internal fun TeacherBottomBar(selected: Int, onNavigate: (AppScreen) -> Unit) {
     val colors = NavigationBarItemDefaults.colors(
-        selectedIconColor = TeacherAccent,
-        selectedTextColor = TeacherAccent,
-        indicatorColor = TeacherAccent.copy(alpha = 0.14f)
+        selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        selectedTextColor = MaterialTheme.colorScheme.onSurface,
+        indicatorColor = MaterialTheme.colorScheme.secondaryContainer
     )
     NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
         NavigationBarItem(
             selected = selected == 0,
             onClick = { onNavigate(AppScreen.TEACHER_HOME) },
-            icon = { Icon(Icons.Default.Home, contentDescription = "Curso") },
+            icon = { Icon(Icons.Default.Home, contentDescription = null) },
+            label = { Text("Inicio") },
+            colors = colors
+        )
+        NavigationBarItem(
+            selected = selected == 4,
+            onClick = { onNavigate(AppScreen.TEACHER_COURSE) },
+            icon = { Icon(Icons.Default.School, contentDescription = null) },
             label = { Text("Curso") },
             colors = colors
         )
@@ -120,6 +128,13 @@ internal fun TeacherBottomBar(selected: Int, onNavigate: (AppScreen) -> Unit) {
             onClick = { onNavigate(AppScreen.CONTENT_ASSIGNMENT) },
             icon = { Icon(Icons.AutoMirrored.Filled.Assignment, contentDescription = "Asignar") },
             label = { Text("Asignar") },
+            colors = colors
+        )
+        NavigationBarItem(
+            selected = selected == 3,
+            onClick = { onNavigate(AppScreen.TEACHER_QUIZZES) },
+            icon = { Icon(Icons.AutoMirrored.Filled.Assignment, contentDescription = null) },
+            label = { Text("Quizzes") },
             colors = colors
         )
         NavigationBarItem(

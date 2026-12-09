@@ -7,6 +7,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -25,7 +31,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.appcolegio.data.model.ContentItem
@@ -40,20 +45,70 @@ fun UnitDetailScreen(
     bestScores: Map<String, Pair<Int, Int>>,
     canTake: (String) -> Boolean,
     onSelectQuiz: (String) -> Unit,
+    onSelectInteractive: (UnitItem, InteractiveItem) -> Unit = { _, _ -> },
+    onStudyContent: (UnitItem, String) -> Unit = { _, _ -> },
+    onSelectUnit: (UnitItem) -> Unit = {},
+    initialUnitId: String? = null,
     onNavigate: (AppScreen) -> Unit
 ) {
-    var selectedUnitIndex by remember { mutableStateOf(0) }
+    val initialIndex = units.indexOfFirst { it.id == initialUnitId }.takeIf { it >= 0 } ?: 0
+    var selectedUnitIndex by remember(units, initialUnitId) { mutableStateOf(initialIndex) }
     val currentUnit = units.getOrNull(selectedUnitIndex) ?: units.firstOrNull()
     val style = kidSubjectStyle(currentUnit?.subjectName ?: "")
+
+    var showUnits by remember { mutableStateOf(false) }
+
+    if (showUnits) {
+        AlertDialog(
+            onDismissRequest = { showUnits = false },
+            title = { Text("Seleccionar unidad") },
+            text = {
+                Column(
+                    Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    units.forEachIndexed { index, unit ->
+                        val selected = index == selectedUnitIndex
+                        Card(
+                            onClick = {
+                                selectedUnitIndex = index
+                                onSelectUnit(unit)
+                                showUnits = false
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(
+                                containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer
+                                else MaterialTheme.colorScheme.surface
+                            )
+                        ) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("Unidad ${unit.unitNumber} · ${unit.progressPercent}% completado",
+                                    style = MaterialTheme.typography.labelMedium)
+                                Text(unit.unitTitle, style = MaterialTheme.typography.titleSmall)
+                                if (selected) Text("Unidad actual", style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showUnits = false }) { Text("Cerrar") } }
+        )
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             KidsTopBar(
-                title = "${style.emoji} ${currentUnit?.subjectName ?: "Asignatura"}",
-                subtitle = "Unidades de Aprendizaje (${units.size} unidades)",
+                title = "${currentUnit?.subjectName ?: "Asignatura"} (${units.size} ${if (units.size == 1) "unidad" else "unidades"})",
                 color = style.color,
-                onBack = { onNavigate(AppScreen.SUBJECTS_LIST) }
+                trailing = {
+                    if (units.isNotEmpty()) {
+                        Spacer(Modifier.width(8.dp))
+                        FilledIconButton(onClick = { showUnits = true }) {
+                            Icon(Icons.Default.List, contentDescription = "Seleccionar unidad")
+                        }
+                    }
+                }
             )
         },
         bottomBar = { StudentBottomBar(selected = 1, onNavigate = onNavigate) }
@@ -65,46 +120,18 @@ fun UnitDetailScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp)
         ) {
-            KidsSectionTitle("🗺️ Elige tu nivel")
-            Spacer(Modifier.height(10.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                units.forEachIndexed { index, unit ->
-                    val isSelected = selectedUnitIndex == index
-                    Surface(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(18.dp))
-                            .clickable { selectedUnitIndex = index },
-                        shape = RoundedCornerShape(18.dp),
-                        color = if (isSelected) style.color else MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(2.dp, style.color)
-                    ) {
-                        Text(
-                            text = "Unidad ${unit.unitNumber}",
-                            modifier = Modifier.padding(vertical = 14.dp),
-                            color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            textAlign = TextAlign.Center
-                        )
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(16.dp))
-
-            if (currentUnit != null) {
+            if (currentUnit == null) {
+                Text("Todavía no hay unidades disponibles para esta asignatura.")
+            } else {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = style.color),
-                    elevation = CardDefaults.cardElevation(6.dp)
+                    colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.lerp(
+                        MaterialTheme.colorScheme.surface, style.color, 0.18f
+                    )),
+                    border = BorderStroke(1.dp, style.color.copy(alpha = 0.5f))
                 ) {
-                    Column(modifier = Modifier.padding(20.dp)) {
+                    Column(modifier = Modifier.padding(16.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -113,7 +140,7 @@ fun UnitDetailScreen(
                             KidsChip("UNIDAD ${currentUnit.unitNumber}", KidYellow, KidInk)
                             Text(
                                 "${currentUnit.progressPercent}% completado",
-                                color = Color.White,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.ExtraBold
                             )
@@ -125,7 +152,7 @@ fun UnitDetailScreen(
                             text = currentUnit.unitTitle,
                             fontSize = 20.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = Color.White,
+                            color = MaterialTheme.colorScheme.onSurface,
                             lineHeight = 24.sp
                         )
 
@@ -134,7 +161,7 @@ fun UnitDetailScreen(
                         Text(
                             text = currentUnit.description,
                             fontSize = 13.sp,
-                            color = Color.White.copy(alpha = 0.95f),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             lineHeight = 18.sp
                         )
 
@@ -142,15 +169,15 @@ fun UnitDetailScreen(
 
                         KidsProgressBar(
                             progress = currentUnit.progressPercent / 100f,
-                            color = KidYellow,
-                            track = Color.Black.copy(alpha = 0.2f),
-                            height = 12.dp
+                            color = style.color,
+                            track = style.color.copy(alpha = 0.2f),
+                            height = 8.dp
                         )
                     }
                 }
 
                 Spacer(Modifier.height(24.dp))
-                KidsSectionTitle("🎯 Objetivos de Aprendizaje (OAs)")
+                KidsSectionTitle("🎯 Objetivos de aprendizaje")
                 Spacer(Modifier.height(10.dp))
                 currentUnit.learningObjectives.forEach { oa ->
                     OaCard(oaCode = oa.code, text = oa.description)
@@ -158,25 +185,26 @@ fun UnitDetailScreen(
                 }
 
                 Spacer(Modifier.height(16.dp))
-                KidsSectionTitle("📖 1. Contenidos de Estudio")
+                KidsSectionTitle("📖 Material de estudio")
                 Spacer(Modifier.height(10.dp))
                 if (currentUnit.contents.isEmpty()) {
                     Text("No hay contenidos añadidos aún.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
                     currentUnit.contents.forEach { content ->
-                        ExpandableContentCard(content = content)
+                        ExpandableContentCard(content = content) { onStudyContent(currentUnit, content.id) }
                         Spacer(Modifier.height(10.dp))
                     }
                 }
 
                 Spacer(Modifier.height(16.dp))
-                KidsSectionTitle("⚡ 2. Contenido Interactivo")
+                KidsSectionTitle("⚡ Contenido interactivo")
                 Spacer(Modifier.height(10.dp))
                 if (currentUnit.interactiveContents.isEmpty()) {
                     Text("No hay recursos interactivos aún.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
                     currentUnit.interactiveContents.forEach { interactive ->
                         InteractiveCard(item = interactive) {
+                            onSelectInteractive(currentUnit, interactive)
                             onNavigate(AppScreen.DIDACTIC_CONTENT)
                         }
                         Spacer(Modifier.height(10.dp))
@@ -184,7 +212,7 @@ fun UnitDetailScreen(
                 }
 
                 Spacer(Modifier.height(16.dp))
-                KidsSectionTitle("📝 3. Quizzes y Evaluaciones")
+                KidsSectionTitle("📝 Quizzes y evaluaciones")
                 Spacer(Modifier.height(10.dp))
                 if (currentUnit.quizzes.isEmpty()) {
                     Text("No hay quizzes disponibles para esta unidad.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -242,14 +270,17 @@ fun OaCard(oaCode: String, text: String) {
 }
 
 @Composable
-fun ExpandableContentCard(content: ContentItem) {
+fun ExpandableContentCard(content: ContentItem, onOpened: () -> Unit = {}) {
     var expanded by remember { mutableStateOf(false) }
 
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .clickable { expanded = !expanded },
+            .clickable {
+                if (!expanded) onOpened()
+                expanded = !expanded
+            },
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(2.dp, KidBlue.copy(alpha = 0.5f)),
@@ -327,6 +358,7 @@ fun QuizItemCard(
         elevation = CardDefaults.cardElevation(0.dp)
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
+            val remainingAttempts = (quiz.maxAttempts - quiz.used).coerceAtLeast(0)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -335,7 +367,14 @@ fun QuizItemCard(
                 Spacer(Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(quiz.title, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurface)
-                    Text("${quiz.questions.size} preguntas de evaluación", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("${quiz.questionCount} preguntas de evaluación", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(5.dp))
+                    Text(
+                        text = "Intentos: ${quiz.used}/${quiz.maxAttempts} usados · ${remainingAttempts} disponibles",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (remainingAttempts > 0) KidBlue else KidRed
+                    )
                 }
                 KidsChip(
                     text = if (isAvailable) "Disponible" else "Sin intentos",

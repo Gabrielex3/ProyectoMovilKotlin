@@ -33,9 +33,7 @@ fun SubjectsListScreen(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             KidsTopBar(
-                title = "📚 Asignaturas y Ramos",
-                subtitle = "6.° Año Básico • Currículum Nacional",
-                onBack = { onNavigate(AppScreen.STUDENT_HOME) }
+                title = "6.° Año Básico"
             )
         },
         bottomBar = { StudentBottomBar(selected = 1, onNavigate = onNavigate) }
@@ -46,9 +44,10 @@ fun SubjectsListScreen(
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            KidsSectionTitle("🎒 Elige tu aventura")
+            Text("Asignaturas y Ramos", style = MaterialTheme.typography.headlineSmall)
+            KidsSectionTitle("Mis asignaturas")
 
             subjects.forEach { subject ->
                 SubjectDetailCard(
@@ -77,18 +76,18 @@ fun SubjectDetailCard(
             .clickable { onClick() },
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(3.dp, style.color),
+        border = BorderStroke(1.dp, style.color),
         elevation = CardDefaults.cardElevation(4.dp)
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier
-                        .size(64.dp)
+                        .size(44.dp)
                         .clip(RoundedCornerShape(18.dp))
                         .background(style.color.copy(alpha = 0.15f)),
                     contentAlignment = Alignment.Center
-                ) { Text(style.emoji, fontSize = 36.sp) }
+                ) { Text(style.emoji, fontSize = 24.sp) }
 
                 Spacer(Modifier.width(14.dp))
 
@@ -107,16 +106,16 @@ fun SubjectDetailCard(
                 }
             }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(8.dp))
 
             KidsProgressBar(
                 progress = subject.progressPercent / 100f,
                 color = style.color,
                 track = style.color.copy(alpha = 0.18f),
-                height = 12.dp
+                height = 8.dp
             )
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(6.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),

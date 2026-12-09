@@ -1,0 +1,30 @@
+{
+  "lesson": {
+    "id": "LEGACY_ENERGIA",
+    "title": "La energía se transforma",
+    "bodyText": "La energía no desaparece: cambia de una forma a otra.\n\nCuando la luz del Sol llega a un panel solar, se transforma en energía eléctrica. Esa electricidad puede encender una lámpara y convertirse en luz y calor.\n\n☀️ Solar → ⚡ Eléctrica → 💡 Luz\n\nUna transformación puede producir más de una forma de energía.\n\nPiensa: ¿qué transformación de energía ocurre cuando enciendes una tostadora?"
+  },
+  "reportExample": {
+    "course": "6.° A",
+    "unit": "Unidad 2",
+    "total": 34,
+    "logrado": 19,
+    "enProceso": 10,
+    "sinEvidencia": 5
+  },
+  "teacherHomeExample": {
+    "completedObjective": "OA 9",
+    "completedStudents": 28,
+    "courseStudents": 34,
+    "awaitingReview": 6
+  },
+  "sqliteInitialApproval": "PENDIENTE",
+  "accounts": [
+    "alumno1",
+    "alumno2",
+    "alumno3",
+    "profe1",
+    "profe2",
+    "utp1"
+  ]
+}

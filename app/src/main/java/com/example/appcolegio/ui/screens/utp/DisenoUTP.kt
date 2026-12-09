@@ -5,7 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -38,13 +37,6 @@ internal fun UtpBottomBar(selected: Int, onNavigate: (AppScreen) -> Unit) {
             onClick = { onNavigate(AppScreen.UTP_HOME) },
             icon = { Icon(Icons.Default.Verified, contentDescription = "Solicitudes") },
             label = { Text("Solicitudes") },
-            colors = colors
-        )
-        NavigationBarItem(
-            selected = selected == 1,
-            onClick = { onNavigate(AppScreen.UTP_REVIEW) },
-            icon = { Icon(Icons.Default.History, contentDescription = "Revisión") },
-            label = { Text("Revisión") },
             colors = colors
         )
     }

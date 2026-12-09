@@ -2,19 +2,31 @@ package com.example.appcolegio.ui.screens.student
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -24,207 +36,171 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.appcolegio.data.model.InteractiveItem
+import com.example.appcolegio.data.model.UnitItem
 import com.example.appcolegio.ui.AppScreen
 
 @Composable
 fun DidacticContentScreen(
+    interactive: InteractiveItem?,
+    unit: UnitItem?,
     onNavigate: (AppScreen) -> Unit
 ) {
+    val style = kidSubjectStyle(unit?.subjectName.orEmpty())
+    val typeLabel = when (interactive?.type?.lowercase()) {
+        "audio" -> "Audio guiado"
+        "diagram" -> "Exploración visual"
+        else -> "Simulación interactiva"
+    }
+    val typeEmoji = when (interactive?.type?.lowercase()) {
+        "audio" -> "🎧"
+        "diagram" -> "🧩"
+        else -> "⚡"
+    }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             KidsTopBar(
-                title = "La energía se transforma",
-                subtitle = "🔬 Ciencias • Unidad 2",
-                color = KidGreen,
-                onBack = { onNavigate(AppScreen.UNIT_DETAIL) },
-                trailing = {
-                    IconButton(onClick = { }) { Text("🔖", fontSize = 22.sp) }
-                },
-                bottom = {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text("Paso 2 de 3", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                        Text("66%", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = KidYellow)
-                    }
-                    KidsProgressBar(
-                        progress = 0.66f,
-                        color = KidYellow,
-                        track = Color.White.copy(alpha = 0.25f),
-                        height = 12.dp,
-                        modifier = Modifier.padding(horizontal = 12.dp)
-                    )
-                }
+                title = style.emoji + " " + (unit?.subjectName ?: "Asignatura"),
+                subtitle = "Unidad " + (unit?.unitNumber ?: "") + " · Contenido interactivo",
+                color = style.color,
             )
         }
-    ) { innerPadding ->
+    ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp)
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            KidsChip("💡 IDEA CLAVE", KidGreen, Color.White)
-
-            Spacer(Modifier.height(10.dp))
-
-            Text(
-                text = "La energía no desaparece: cambia de una forma a otra",
-                fontSize = 21.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                lineHeight = 27.sp
-            )
-
-            Spacer(Modifier.height(8.dp))
-
-            Text(
-                text = "Cuando la luz del Sol llega a un panel solar, se transforma en energía eléctrica. Esa electricidad puede encender una lámpara y convertirse en luz y calor.",
-                fontSize = 15.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                lineHeight = 22.sp
-            )
-
-            Spacer(Modifier.height(20.dp))
-
-            // Diagrama
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(3.dp, KidGreen),
-                elevation = CardDefaults.cardElevation(4.dp)
+                shape = RoundedCornerShape(28.dp),
+                colors = CardDefaults.cardColors(containerColor = style.color),
+                elevation = CardDefaults.cardElevation(7.dp)
             ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        DiagramNode("☀️ Solar", "Energía inicial", Color(0xFFDBEAFE), Color(0xFF1D4ED8))
-                        Text("➔", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = KidOrange)
-                        DiagramNode("⚡ Eléctrica", "Transformación", Color(0xFFFEF3C7), Color(0xFFB45309))
-                        Text("➔", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = KidOrange)
-                        DiagramNode("💡 Luz", "Resultado", Color(0xFFDCFCE7), Color(0xFF15803D))
+                Column(modifier = Modifier.padding(22.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Surface(
+                            shape = RoundedCornerShape(22.dp),
+                            color = Color.White.copy(alpha = 0.18f),
+                            modifier = Modifier.size(76.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(typeEmoji, fontSize = 42.sp)
+                            }
+                        }
+                        Spacer(Modifier.width(14.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(typeLabel.uppercase(), color = Color.White.copy(alpha = 0.82f), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                interactive?.title ?: "Recurso no disponible",
+                                color = Color.White,
+                                fontSize = 23.sp,
+                                lineHeight = 27.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
                     }
-
-                    Spacer(Modifier.height(16.dp))
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(KidGreen.copy(alpha = 0.12f), RoundedCornerShape(14.dp))
-                            .padding(12.dp)
-                    ) {
-                        Text("ℹ️ ", fontSize = 14.sp)
-                        Text(
-                            text = "Una transformación puede producir más de una forma de energía.",
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
+                    Spacer(Modifier.height(18.dp))
+                    Text(
+                        interactive?.description?.ifBlank { "Explora este recurso para reforzar lo aprendido." }
+                            ?: "Este recurso todavía no está disponible.",
+                        color = Color.White.copy(alpha = 0.95f),
+                        fontSize = 15.sp,
+                        lineHeight = 22.sp
+                    )
                 }
             }
 
-            Spacer(Modifier.height(20.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Explora este recurso", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onBackground)
+                KidsChip(typeLabel, style.color, Color.White)
+            }
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = style.color.copy(alpha = 0.10f)),
+                border = BorderStroke(1.dp, style.color.copy(alpha = 0.3f))
+            ) {
+                Row(modifier = Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(typeEmoji, fontSize = 40.sp)
+                    Spacer(Modifier.width(14.dp))
+                    Column {
+                        Text("Listo para descubrir", fontWeight = FontWeight.ExtraBold, color = style.color)
+                        Text("Observa, relaciona y comprueba lo aprendido en la unidad.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, lineHeight = 18.sp)
+                    }
+                }
+            }
+            Text("Aprende haciendo", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onBackground)
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, style.color.copy(alpha = 0.35f))
+            ) {
+                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    LearningStep("1", "Observa", "Mira los elementos y reconoce la idea principal.", style.color)
+                    LearningStep("2", "Relaciona", "Conecta lo que ves con el contenido de la unidad.", style.color)
+                    LearningStep("3", "Comprueba", "Explica con tus palabras qué descubriste.", style.color)
+                }
+            }
 
-            // Audio
-            OutlinedButton(
-                onClick = { },
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp),
-                shape = RoundedCornerShape(24.dp),
-                border = BorderStroke(2.dp, KidBlue)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(style.color.copy(alpha = 0.10f))
+                    .padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(KidBlue),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("▶", color = Color.White, fontSize = 14.sp)
-                    }
-                    Spacer(Modifier.width(12.dp))
+                Icon(Icons.Default.School, contentDescription = null, tint = style.color, modifier = Modifier.size(28.dp))
+                Spacer(Modifier.width(12.dp))
+                Column {
                     Text(
-                        "🎧 Escuchar explicación",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        "Unidad " + (unit?.unitNumber ?: "") + ": " + (unit?.unitTitle ?: "Aprendizaje"),
+                        fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
-                    Spacer(Modifier.weight(1f))
-                    Text("1:24", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-
-            Spacer(Modifier.height(16.dp))
-
-            // Pregunta de reflexión
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF7D6)),
-                border = BorderStroke(2.dp, KidYellow),
-                elevation = CardDefaults.cardElevation(0.dp)
-            ) {
-                Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("🤔 ", fontSize = 26.sp)
                     Text(
-                        text = "Piensa: ¿qué transformación de energía ocurre cuando enciendes una tostadora?",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFF7A4B0B),
-                        lineHeight = 20.sp
+                        "Recurso de " + (unit?.subjectName ?: "la asignatura"),
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
 
-            Spacer(Modifier.height(28.dp))
-
-            Button(
-                onClick = { onNavigate(AppScreen.QUIZ_ACTIVITY) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(60.dp),
-                shape = RoundedCornerShape(24.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = KidOrange),
-                elevation = ButtonDefaults.buttonElevation(defaultElevation = 6.dp)
+            OutlinedButton(
+                onClick = { onNavigate(AppScreen.UNIT_DETAIL) },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp)
             ) {
-                Text("¡Ir a la actividad! 🚀", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text("Volver a Unidad " + (unit?.unitNumber ?: ""))
             }
-
-            Spacer(Modifier.height(16.dp))
         }
     }
 }
 
 @Composable
-fun DiagramNode(title: String, subtitle: String, bg: Color, textColor: Color) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(16.dp))
-                .background(bg)
-                .padding(horizontal = 10.dp, vertical = 12.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(title, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = textColor)
+private fun LearningStep(number: String, title: String, text: String, color: Color) {
+    Row(verticalAlignment = Alignment.Top) {
+        Surface(shape = CircleShape, color = color, modifier = Modifier.size(32.dp)) {
+            Box(contentAlignment = Alignment.Center) {
+                Text(number, color = Color.White, fontWeight = FontWeight.ExtraBold)
+            }
         }
-        Spacer(Modifier.height(4.dp))
-        Text(subtitle, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.width(12.dp))
+        Column {
+            Text(title, fontWeight = FontWeight.ExtraBold, color = color)
+            Text(text, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, lineHeight = 18.sp)
+        }
     }
 }

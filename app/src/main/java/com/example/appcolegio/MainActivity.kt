@@ -40,7 +40,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.School
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -74,10 +75,8 @@ import androidx.navigation.NavController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import com.example.appcolegio.data.local.LocalDatabaseHelper
 import com.example.appcolegio.ui.AppScreen
 import com.example.appcolegio.ui.MainViewModel
-import com.example.appcolegio.ui.screens.ProfileSelectionScreen
 import com.example.appcolegio.ui.screens.student.DidacticContentScreen
 import com.example.appcolegio.ui.screens.student.QuizResultScreen
 import com.example.appcolegio.ui.screens.student.QuizScreen
@@ -85,10 +84,8 @@ import com.example.appcolegio.ui.screens.student.StudentActivitiesScreen
 import com.example.appcolegio.ui.screens.student.StudentHomeScreen
 import com.example.appcolegio.ui.screens.student.SubjectsListScreen
 import com.example.appcolegio.ui.screens.student.UnitDetailScreen
-import com.example.appcolegio.ui.screens.teacher.ContentAssignmentScreen
 import com.example.appcolegio.ui.screens.teacher.CreateQuizScreen
-import com.example.appcolegio.ui.screens.teacher.PedagogicalReportScreen
-import com.example.appcolegio.ui.screens.teacher.TeacherHomeScreen
+import com.example.appcolegio.ui.screens.teacher.TeacherDashboard
 import com.example.appcolegio.ui.screens.teacher.TeacherManagementScreen
 import com.example.appcolegio.ui.screens.utp.UtpRequestsScreen
 import com.example.appcolegio.ui.screens.utp.UtpReviewScreen
@@ -101,9 +98,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        val dbHelper = LocalDatabaseHelper(this)
-        dbHelper.insertInitialUsers()
 
         setContent {
             val currentThemeMode by viewModel.themeMode.collectAsState()
@@ -143,6 +137,8 @@ fun AppNavigation(viewModel: MainViewModel) {
     val quizScore by viewModel.quizResultScore.collectAsState()
     val quizTotal by viewModel.quizTotalQuestions.collectAsState()
     val answeredList by viewModel.answeredQuestionsState.collectAsState()
+    val selectedInteractive by viewModel.selectedInteractive.collectAsState()
+    val progressVersion by viewModel.progressVersion.collectAsState()
 
     NavHost(navController = navController, startDestination = AppScreen.LOGIN.name) {
 
@@ -150,26 +146,29 @@ fun AppNavigation(viewModel: MainViewModel) {
             LoginScreen(navController = navController, viewModel = viewModel)
         }
 
-        composable(AppScreen.PROFILE_SELECTION.name) {
-            ProfileSelectionScreen(
-                profiles = viewModel.defaultProfiles(),
-                onProfileSelected = { user ->
-                    when (user.role) {
-                        "Estudiante" -> navController.navigate(AppScreen.STUDENT_HOME.name)
-                        "Docente" -> navController.navigate(AppScreen.TEACHER_HOME.name)
-                        else -> navController.navigate(AppScreen.UTP_HOME.name)
-                    }
-                }
-            )
-        }
-
         composable(AppScreen.STUDENT_HOME.name) {
             val studentProfile = viewModel.getCurrentStudentProfile()
-            val subjects = viewModel.getSubjects()
+            val loading by viewModel.catalogLoading.collectAsState()
+            val failed by viewModel.catalogError.collectAsState()
+            val catalogVersion by viewModel.progressVersion.collectAsState()
+            val subjects = remember(catalogVersion, loading, failed) {
+                if (loading || failed) emptyList() else viewModel.getSubjects()
+            }
+            val units = remember(catalogVersion, loading, failed) {
+                if (loading || failed) emptyList() else viewModel.getAllUnits()
+            }
 
             StudentHomeScreen(
                 user = studentProfile,
+                catalogLoading = loading,
+                catalogError = failed,
+                onRetryCatalog = viewModel::retryCatalog,
+                themeMode = viewModel.themeMode.collectAsState().value,
+                onThemeChange = viewModel::setThemeMode,
                 subjects = subjects,
+                units = units,
+                onSelectQuiz = viewModel::setCurrentQuizId,
+                onSelectUnit = viewModel::selectUnit,
                 onSelectSubject = { subjectId ->
                     viewModel.selectSubject(subjectId)
                 },
@@ -207,13 +206,14 @@ fun AppNavigation(viewModel: MainViewModel) {
 
             StudentActivitiesScreen(
                 subjects = subjects,
+                units = viewModel.getAllUnits(),
                 bestScores = bestScores,
                 canTake = { quizId -> viewModel.getAttemptsLeftForQuiz(quizId) > 0 },
                 onSelectSubject = { subjectId ->
                     viewModel.selectSubject(subjectId)
                 },
                 onSelectQuiz = { quizId ->
-                    viewModel.setCurrentQuizId(quizId)
+                    viewModel.selectQuiz(quizId, AppScreen.STUDENT_ACTIVITIES)
                 },
                 onNavigate = { screen: AppScreen ->
                     if (screen == AppScreen.PROFILE_SELECTION) {
@@ -228,13 +228,18 @@ fun AppNavigation(viewModel: MainViewModel) {
         composable(AppScreen.UNIT_DETAIL.name) {
             val units = viewModel.getUnitForSelectedSubject()
             val bestScores = viewModel.getBestScoresForCurrentUser()
+            val selectedUnitId by viewModel.selectedUnitId.collectAsState()
 
             UnitDetailScreen(
                 units = units,
+                initialUnitId = selectedUnitId,
+                onSelectUnit = viewModel::selectUnit,
+                onSelectInteractive = viewModel::selectInteractive,
+                onStudyContent = viewModel::markStudy,
                 bestScores = bestScores,
                 canTake = { quizId -> viewModel.getAttemptsLeftForQuiz(quizId) > 0 },
                 onSelectQuiz = { quizId ->
-                    viewModel.setCurrentQuizId(quizId)
+                    viewModel.selectQuiz(quizId, AppScreen.UNIT_DETAIL)
                 },
                 onNavigate = { screen: AppScreen ->
                     if (screen == AppScreen.PROFILE_SELECTION) {
@@ -248,6 +253,8 @@ fun AppNavigation(viewModel: MainViewModel) {
 
         composable(AppScreen.DIDACTIC_CONTENT.name) {
             DidacticContentScreen(
+                interactive = selectedInteractive,
+                unit = viewModel.selectedInteractiveUnit(),
                 onNavigate = { screen: AppScreen ->
                     if (screen == AppScreen.PROFILE_SELECTION) {
                         navController.navigate(AppScreen.LOGIN.name)
@@ -259,13 +266,31 @@ fun AppNavigation(viewModel: MainViewModel) {
         }
 
         composable(AppScreen.QUIZ_ACTIVITY.name) {
-            val questions = viewModel.getQuestionsForSelectedSubject()
+            val retry = remember { androidx.compose.runtime.mutableIntStateOf(0) }
+            val loaded by androidx.compose.runtime.produceState<Result<List<com.example.appcolegio.data.model.QuizQuestion>>?>(null, retry.intValue) {
+                value = null
+                value = try {
+                    Result.success(viewModel.loadQuestionsForCurrentQuiz())
+                } catch (error: kotlinx.coroutines.CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    Result.failure(error)
+                }
+            }
+            val questions = loaded?.getOrNull().orEmpty()
 
             QuizScreen(
                 questions = questions,
-                onFinishQuiz = { calculatedScore, totalQ, answered ->
-                    viewModel.setQuizResult(calculatedScore, totalQ, answered)
-                    navController.navigate(AppScreen.QUIZ_RESULT.name)
+                loadingQuestions = loaded == null,
+                questionsFailed = loaded?.isFailure == true,
+                onRetryQuestions = { retry.intValue++ },
+                evaluationTitle = viewModel.currentQuizTitle(),
+                unitTitle = viewModel.currentQuizUnit()?.unitTitle.orEmpty(),
+                onFinishQuiz = { answered ->
+                    viewModel.submitQuiz(answered) { error ->
+                        if (error == null) navController.navigate(AppScreen.QUIZ_RESULT.name)
+                        else Toast.makeText(context, error, Toast.LENGTH_LONG).show()
+                    }
                 },
                 onNavigate = { screen: AppScreen ->
                     if (screen == AppScreen.PROFILE_SELECTION) {
@@ -278,13 +303,31 @@ fun AppNavigation(viewModel: MainViewModel) {
         }
 
         composable(AppScreen.QUIZ_SESSION.name) {
-            val questions = viewModel.getQuestionsForSelectedSubject()
+            val retry = remember { androidx.compose.runtime.mutableIntStateOf(0) }
+            val loaded by androidx.compose.runtime.produceState<Result<List<com.example.appcolegio.data.model.QuizQuestion>>?>(null, retry.intValue) {
+                value = null
+                value = try {
+                    Result.success(viewModel.loadQuestionsForCurrentQuiz())
+                } catch (error: kotlinx.coroutines.CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    Result.failure(error)
+                }
+            }
+            val questions = loaded?.getOrNull().orEmpty()
 
             QuizScreen(
                 questions = questions,
-                onFinishQuiz = { calculatedScore, totalQ, answered ->
-                    viewModel.recordQuizCompletion(calculatedScore, totalQ, answered)
-                    navController.navigate(AppScreen.QUIZ_RESULT.name)
+                loadingQuestions = loaded == null,
+                questionsFailed = loaded?.isFailure == true,
+                onRetryQuestions = { retry.intValue++ },
+                evaluationTitle = viewModel.currentQuizTitle(),
+                unitTitle = viewModel.currentQuizUnit()?.unitTitle.orEmpty(),
+                onFinishQuiz = { answered ->
+                    viewModel.submitQuiz(answered) { error ->
+                        if (error == null) navController.navigate(AppScreen.QUIZ_RESULT.name)
+                        else Toast.makeText(context, error, Toast.LENGTH_LONG).show()
+                    }
                 },
                 onNavigate = { screen: AppScreen ->
                     if (screen == AppScreen.PROFILE_SELECTION) {
@@ -297,13 +340,28 @@ fun AppNavigation(viewModel: MainViewModel) {
         }
 
         composable(AppScreen.QUIZ_RESULT.name) {
-            val questions = if (answeredList.isNotEmpty()) answeredList else viewModel.getQuestionsForSelectedSubject()
+            val attemptsLeft = viewModel.getAttemptsLeft()
+            val feedback by androidx.compose.runtime.produceState(emptyList<com.example.appcolegio.data.model.QuizQuestion>(), attemptsLeft, answeredList) {
+                if (attemptsLeft == 0 && answeredList.isEmpty()) {
+                    try {
+                        value = viewModel.currentQuizFeedback()
+                    } catch (error: kotlinx.coroutines.CancellationException) {
+                        throw error
+                    } catch (_: Exception) {
+                        // The score remains visible if feedback cannot load.
+                    }
+                }
+            }
+            val questions = if (attemptsLeft == 0) answeredList.ifEmpty { feedback } else emptyList()
 
             QuizResultScreen(
+                evaluationTitle = viewModel.currentQuizTitle(),
+                unitTitle = viewModel.currentQuizUnit()?.unitTitle.orEmpty(),
+                returnLabel = if (viewModel.quizOrigin == AppScreen.UNIT_DETAIL) "Volver a la unidad" else "Actividades",
                 score = quizScore,
                 total = quizTotal,
                 questions = questions,
-                attemptsLeft = viewModel.getAttemptsLeft(),
+                attemptsLeft = attemptsLeft,
                 onRetry = {
                     if (viewModel.canTakeQuiz()) {
                         navController.navigate(AppScreen.QUIZ_SESSION.name)
@@ -311,37 +369,50 @@ fun AppNavigation(viewModel: MainViewModel) {
                         Toast.makeText(context, "⚠️ Has agotado todos tus intentos", Toast.LENGTH_SHORT).show()
                     }
                 },
-                onNavigate = { screen: AppScreen ->
-                    if (screen == AppScreen.PROFILE_SELECTION) {
-                        navController.navigate(AppScreen.LOGIN.name)
-                    } else {
-                        navController.navigate(AppScreen.UNIT_DETAIL.name)
+                onReturn = {
+                    val origin = viewModel.quizOrigin
+                    if (!navController.popBackStack(origin.name, inclusive = false)) {
+                        navController.navigate(origin.name) {
+                            popUpTo(AppScreen.QUIZ_RESULT.name) { inclusive = true }
+                            launchSingleTop = true
+                        }
                     }
                 }
             )
         }
 
-        composable(AppScreen.TEACHER_HOME.name) {
-            val teacherProfile = viewModel.getCurrentTeacherProfile()
+        fun exitSession() {
+            viewModel.logoutSession()
+            navController.navigate(AppScreen.LOGIN.name) {
+                popUpTo(navController.graph.id) { inclusive = true }
+                launchSingleTop = true
+            }
+        }
 
-            TeacherHomeScreen(
-                user = teacherProfile,
-                onNavigate = { screen: AppScreen ->
+        listOf(AppScreen.TEACHER_HOME, AppScreen.TEACHER_COURSE, AppScreen.TEACHER_QUIZZES, AppScreen.PEDAGOGICAL_REPORT).forEach { page ->
+            composable(page.name) {
+                TeacherDashboard(page, viewModel) { screen ->
                     if (screen == AppScreen.PROFILE_SELECTION) {
-                        navController.navigate(AppScreen.LOGIN.name)
+                        exitSession()
                     } else {
-                        navController.navigate(screen.name)
+                        navController.navigate(screen.name) { launchSingleTop = true }
                     }
                 }
-            )
+            }
         }
 
         composable(AppScreen.CONTENT_ASSIGNMENT.name) {
             TeacherManagementScreen(
+                teacherName = viewModel.defaultProfiles().firstOrNull()?.name.orEmpty(),
+                themeMode = viewModel.themeMode.collectAsState().value,
+                onThemeChange = viewModel::setThemeMode,
                 subjects = viewModel.getSubjects(),
+                units = viewModel.getAllUnits(),
+                onCreateContent = viewModel::createContent,
+                currentUnits = viewModel::getAllUnits,
                 onNavigate = { screen: AppScreen ->
                     if (screen == AppScreen.PROFILE_SELECTION) {
-                        navController.navigate(AppScreen.LOGIN.name)
+                        exitSession()
                     } else {
                         navController.navigate(screen.name)
                     }
@@ -351,27 +422,15 @@ fun AppNavigation(viewModel: MainViewModel) {
 
         composable(AppScreen.CREATE_QUIZ.name) {
             CreateQuizScreen(
+                teacherName = viewModel.defaultProfiles().firstOrNull()?.name.orEmpty(),
+                themeMode = viewModel.themeMode.collectAsState().value,
+                onThemeChange = viewModel::setThemeMode,
                 subjects = viewModel.getSubjects(),
-                onCreateQuiz = { subjectId, title, qText, a, b, c, d, correctIdx ->
-                    viewModel.createQuizQuestion(subjectId, title, qText, a, b, c, d, correctIdx)
-                },
+                units = viewModel.getAllUnits(),
+                onCreateQuiz = viewModel::createQuiz,
                 onNavigate = { screen: AppScreen ->
                     if (screen == AppScreen.PROFILE_SELECTION) {
-                        navController.navigate(AppScreen.LOGIN.name)
-                    } else {
-                        navController.navigate(screen.name)
-                    }
-                }
-            )
-        }
-
-        composable(AppScreen.PEDAGOGICAL_REPORT.name) {
-            PedagogicalReportScreen(
-                utpStatus = utpStatusState.status,
-                objectives = viewModel.getLearningObjectives(),
-                onNavigate = { screen: AppScreen ->
-                    if (screen == AppScreen.PROFILE_SELECTION) {
-                        navController.navigate(AppScreen.LOGIN.name)
+                        exitSession()
                     } else {
                         navController.navigate(screen.name)
                     }
@@ -380,11 +439,25 @@ fun AppNavigation(viewModel: MainViewModel) {
         }
 
         composable(AppScreen.UTP_HOME.name) {
+            val catalogVersion by viewModel.progressVersion.collectAsState()
+            val units = remember(catalogVersion) { viewModel.getAllUnits() }
+            val loading by viewModel.catalogLoading.collectAsState()
+            val failed by viewModel.catalogError.collectAsState()
             UtpRequestsScreen(
+                loading = loading,
+                failed = failed,
+                onRetry = viewModel::retryCatalog,
+                name = viewModel.defaultProfiles().firstOrNull()?.name.orEmpty(),
+                themeMode = viewModel.themeMode.collectAsState().value,
+                onThemeChange = viewModel::setThemeMode,
+                onExit = ::exitSession,
                 utpStatus = utpStatusState.status,
+                units = units,
+                subjects = viewModel.getSubjects(),
                 onSelectRequest = { reqId ->
-                    // Request selected
+                    viewModel.selectUtpRequest(reqId)
                 },
+                statusForRequest = { reqId -> viewModel.getUtpStatusForRequest(reqId) },
                 onNavigate = { screen: AppScreen ->
                     if (screen == AppScreen.PROFILE_SELECTION) {
                         navController.navigate(AppScreen.LOGIN.name)
@@ -396,24 +469,28 @@ fun AppNavigation(viewModel: MainViewModel) {
         }
 
         composable(AppScreen.UTP_REVIEW.name) {
-            UtpReviewScreen(
-                utpStatus = utpStatusState.status,
-                criteriaList = utpStatusState.criteria,
-                onAuthorize = {
-                    viewModel.updateUtpStatus("AUTORIZADO")
-                    Toast.makeText(context, "✅ Unidad Autorizada por UTP", Toast.LENGTH_SHORT).show()
-                },
-                onRequestChanges = {
-                    viewModel.updateUtpStatus("CAMBIOS_SOLICITADOS")
-                    Toast.makeText(context, "⚠️ Se han solicitado cambios al docente", Toast.LENGTH_SHORT).show()
-                },
-                onNavigate = { screen: AppScreen ->
-                    if (screen == AppScreen.PROFILE_SELECTION) {
-                        navController.navigate(AppScreen.LOGIN.name)
-                    } else {
-                        navController.navigate(screen.name)
-                    }
+            val retry = remember { androidx.compose.runtime.mutableIntStateOf(0) }
+            val review by androidx.compose.runtime.produceState<Result<com.example.appcolegio.data.model.UnitItem?>?>(null, retry.intValue) {
+                value = null
+                value = try {
+                    Result.success(viewModel.loadSelectedReviewUnit())
+                } catch (error: kotlinx.coroutines.CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    Result.failure(error)
                 }
+            }
+            UtpReviewScreen(
+                loading = review == null,
+                failed = review?.isFailure == true,
+                onRetry = { retry.intValue++ },
+                name = viewModel.defaultProfiles().firstOrNull()?.name.orEmpty(),
+                themeMode = viewModel.themeMode.collectAsState().value,
+                onThemeChange = viewModel::setThemeMode,
+                onExit = ::exitSession,
+                unit = review?.getOrNull(),
+                save = viewModel::reviewUnit,
+                back = { navController.popBackStack() }
             )
         }
     }
@@ -429,6 +506,7 @@ fun LoginScreen(navController: NavController, viewModel: MainViewModel) {
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
+    var isLoggingIn by remember { mutableStateOf(false) }
     val currentThemeMode by viewModel.themeMode.collectAsState()
     val context = LocalContext.current
 
@@ -446,20 +524,11 @@ fun LoginScreen(navController: NavController, viewModel: MainViewModel) {
         Spacer(modifier = Modifier.height(24.dp))
 
         // ----- Marca -----
-        Box(
-            modifier = Modifier
-                .size(64.dp)
-                .clip(RoundedCornerShape(18.dp))
-                .background(MaterialTheme.colorScheme.primary),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Default.School,
-                contentDescription = "Escuela",
-                tint = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.size(34.dp)
-            )
-        }
+        Image(
+            painter = painterResource(R.drawable.logoapp),
+            contentDescription = null,
+            modifier = Modifier.size(76.dp).clip(RoundedCornerShape(14.dp))
+        )
 
         Spacer(modifier = Modifier.height(16.dp))
 
@@ -568,40 +637,35 @@ fun LoginScreen(navController: NavController, viewModel: MainViewModel) {
                 Spacer(modifier = Modifier.height(24.dp))
 
                 Button(
+                    enabled = !isLoggingIn,
                     onClick = {
+                        if (isLoggingIn) return@Button
                         if (username.isBlank() || password.isBlank()) {
                             Toast.makeText(context, "Por favor ingresa tu usuario y contraseña", Toast.LENGTH_SHORT).show()
                             return@Button
                         }
 
-                        val roleFromDb = viewModel.login(username.trim(), password.trim())
-
-                        if (roleFromDb == null) {
-                            Toast.makeText(context, "Usuario o contraseña incorrectos", Toast.LENGTH_SHORT).show()
-                        } else {
-                            val roleDbUpper = roleFromDb.uppercase()
-                            val targetUpper = targetRole.uppercase()
-
-                            val isRoleMatching = when {
-                                targetUpper == "ESTUDIANTE" && (roleDbUpper.contains("ESTUDIANTE") || roleDbUpper.contains("ALUMNO")) -> true
-                                targetUpper == "DOCENTE" && (roleDbUpper.contains("DOCENTE") || roleDbUpper.contains("PROFE")) -> true
-                                targetUpper == "UTP" && roleDbUpper.contains("UTP") -> true
-                                else -> false
-                            }
-
-                            if (isRoleMatching) {
-                                Toast.makeText(context, "Ingresando como $roleFromDb", Toast.LENGTH_SHORT).show()
-                                when (targetUpper) {
-                                    "ESTUDIANTE" -> navController.navigate(AppScreen.STUDENT_HOME.name)
-                                    "DOCENTE" -> navController.navigate(AppScreen.TEACHER_HOME.name)
-                                    "UTP" -> navController.navigate(AppScreen.UTP_HOME.name)
-                                }
+                        isLoggingIn = true
+                        viewModel.loginFromApi(username.trim(), password.trim()) { roleFromDb, apiError ->
+                            isLoggingIn = false
+                            if (roleFromDb == null) {
+                                Toast.makeText(context, "API: " + (apiError ?: "error desconocido"), Toast.LENGTH_LONG).show()
                             } else {
-                                Toast.makeText(
-                                    context,
-                                    "⚠️ El perfil seleccionado ($targetRole) no coincide con el rol de la cuenta ($roleFromDb)",
-                                    Toast.LENGTH_LONG
-                                ).show()
+                                val roleDbUpper = roleFromDb.uppercase()
+                                val targetUpper = targetRole.uppercase()
+                                val isRoleMatching = when {
+                                    targetUpper == "ESTUDIANTE" -> roleDbUpper == "ESTUDIANTE"
+                                    targetUpper == "DOCENTE" -> roleDbUpper == "DOCENTE"
+                                    targetUpper == "UTP" -> roleDbUpper == "UTP"
+                                    else -> false
+                                }
+                                if (isRoleMatching) {
+                                    when (targetUpper) {
+                                        "ESTUDIANTE" -> navController.navigate(AppScreen.STUDENT_HOME.name)
+                                        "DOCENTE" -> navController.navigate(AppScreen.TEACHER_HOME.name)
+                                        "UTP" -> navController.navigate(AppScreen.UTP_HOME.name)
+                                    }
+                                } else Toast.makeText(context, "El perfil no coincide con la cuenta", Toast.LENGTH_LONG).show()
                             }
                         }
                     },
@@ -634,7 +698,7 @@ fun LoginScreen(navController: NavController, viewModel: MainViewModel) {
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Autenticación por base de datos SQLite segura.",
+                        text = "Acceso con cuenta institucional y permisos según tu perfil.",
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

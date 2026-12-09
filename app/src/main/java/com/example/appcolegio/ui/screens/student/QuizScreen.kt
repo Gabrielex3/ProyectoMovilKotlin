@@ -39,15 +39,49 @@ private val optionAccents = listOf(KidBlue, KidOrange, KidGreen, KidPurple)
 @Composable
 fun QuizScreen(
     questions: List<QuizQuestion>,
-    onFinishQuiz: (score: Int, total: Int, answeredList: List<QuizQuestion>) -> Unit,
+    evaluationTitle: String = "Evaluación",
+    unitTitle: String = "",
+    loadingQuestions: Boolean = false,
+    questionsFailed: Boolean = false,
+    onRetryQuestions: () -> Unit = {},
+    onFinishQuiz: (answeredList: List<QuizQuestion>) -> Unit,
     onNavigate: (AppScreen) -> Unit
 ) {
+    if (questions.isEmpty()) {
+        Scaffold(containerColor = MaterialTheme.colorScheme.background) { innerPadding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .padding(24.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                when {
+                    loadingQuestions -> {
+                        androidx.compose.material3.CircularProgressIndicator()
+                        Spacer(Modifier.height(12.dp))
+                        Text("Cargando preguntas…")
+                    }
+                    questionsFailed -> {
+                        Text("No se pudieron cargar las preguntas.")
+                        Button(onClick = onRetryQuestions) { Text("Reintentar") }
+                    }
+                    else -> Text("Este quiz todavía no tiene preguntas disponibles.")
+                }
+                Spacer(Modifier.height(16.dp))
+                Button(onClick = { onNavigate(AppScreen.STUDENT_HOME) }) { Text("Volver") }
+            }
+        }
+        return
+    }
+
     var currentIndex by remember { mutableIntStateOf(0) }
     val mutableQuestions = remember(questions) { questions.toMutableList() }
-    val currentQuestion = mutableQuestions.getOrNull(currentIndex) ?: mutableQuestions.first()
+    val currentQuestion = mutableQuestions.getOrNull(currentIndex) ?: return
 
     var selectedOptionForCurrent by remember(currentIndex) {
-        mutableIntStateOf(currentQuestion.userSelectedIndex ?: 0)
+        mutableIntStateOf(currentQuestion.userSelectedIndex ?: -1)
     }
 
     val style = kidSubjectStyle(currentQuestion.subjectName)
@@ -57,10 +91,11 @@ fun QuizScreen(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             KidsTopBar(
-                title = "${style.emoji} ${currentQuestion.subjectName}",
-                subtitle = "Evaluación de la unidad",
+                section = "",
+                title = evaluationTitle,
+                subtitle = unitTitle,
+                compact = true,
                 color = style.color,
-                onBack = { onNavigate(AppScreen.STUDENT_ACTIVITIES) },
                 trailing = {
                     IconButton(onClick = { onNavigate(AppScreen.STUDENT_ACTIVITIES) }) {
                         Icon(Icons.Default.Close, contentDescription = "Cerrar", tint = Color.White)
@@ -70,7 +105,7 @@ fun QuizScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                            .padding(top = 4.dp, bottom = 4.dp),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
@@ -85,8 +120,7 @@ fun QuizScreen(
                         progress = (currentIndex + 1) / mutableQuestions.size.toFloat(),
                         color = KidYellow,
                         track = Color.White.copy(alpha = 0.25f),
-                        height = 12.dp,
-                        modifier = Modifier.padding(horizontal = 12.dp)
+                        height = 6.dp
                     )
                 }
             )
@@ -115,13 +149,13 @@ fun QuizScreen(
                 lineHeight = 26.sp
             )
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(8.dp))
 
             // Caja visual
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(140.dp),
+                    .height(72.dp),
                 shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(containerColor = KidYellow.copy(alpha = 0.28f)),
                 border = BorderStroke(2.dp, KidYellow),
@@ -142,15 +176,13 @@ fun QuizScreen(
                                 "math" -> "🔢"
                                 else -> "📖"
                             },
-                            fontSize = 56.sp
+                            fontSize = 30.sp
                         )
-                        Spacer(Modifier.height(4.dp))
-                        KidsChip(currentQuestion.subjectName, KidYellow, KidInk)
                     }
                 }
             }
 
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(10.dp))
 
             currentQuestion.options.forEachIndexed { index, optionText ->
                 OptionItem(
@@ -160,7 +192,7 @@ fun QuizScreen(
                     letter = ('A' + index).toString(),
                     accent = optionAccents[index % optionAccents.size]
                 )
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(6.dp))
             }
 
             Spacer(Modifier.height(4.dp))
@@ -171,9 +203,10 @@ fun QuizScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(10.dp))
 
             Button(
+                enabled = selectedOptionForCurrent in currentQuestion.options.indices,
                 onClick = {
                     val q = mutableQuestions[currentIndex]
                     mutableQuestions[currentIndex] = q.copy(userSelectedIndex = selectedOptionForCurrent)
@@ -181,18 +214,12 @@ fun QuizScreen(
                     if (currentIndex + 1 < mutableQuestions.size) {
                         currentIndex++
                     } else {
-                        var calculatedScore = 0
-                        mutableQuestions.forEach { item ->
-                            if ((item.userSelectedIndex ?: 0) == item.correctIndex) {
-                                calculatedScore++
-                            }
-                        }
-                        onFinishQuiz(calculatedScore, mutableQuestions.size, mutableQuestions)
+                        onFinishQuiz(mutableQuestions.toList())
                     }
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(60.dp),
+                    .heightIn(min = 48.dp),
                 shape = RoundedCornerShape(24.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = KidOrange),
                 elevation = ButtonDefaults.buttonElevation(defaultElevation = 6.dp)
@@ -221,7 +248,7 @@ fun OptionItem(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 60.dp)
+            .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(20.dp))
             .clickable { onClick() },
         shape = RoundedCornerShape(20.dp),
@@ -234,13 +261,13 @@ fun OptionItem(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
+                .padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (letter.isNotEmpty()) {
                 Box(
                     modifier = Modifier
-                        .size(36.dp)
+                        .size(28.dp)
                         .clip(CircleShape)
                         .background(if (isSelected) accent else accent.copy(alpha = 0.18f)),
                     contentAlignment = Alignment.Center
